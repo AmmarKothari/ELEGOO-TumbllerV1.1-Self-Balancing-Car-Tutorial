@@ -1,0 +1,69 @@
+FROM ubuntu:25.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ROS_DISTRO=kilted
+ENV LANG=en_US.UTF-8
+ENV LC_ALL=en_US.UTF-8
+
+# Setup locale
+RUN apt-get update && apt-get install -y locales \
+    && locale-gen en_US en_US.UTF-8 \
+    && update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Add ROS2 repository
+RUN apt-get update && apt-get install -y software-properties-common curl gnupg2 \
+    && curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+       -o /usr/share/keyrings/ros-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] \
+       http://packages.ros.org/ros2/ubuntu noble main" \
+       > /etc/apt/sources.list.d/ros2.list \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install ROS2 and dependencies
+RUN apt-get update && apt-get install -y \
+    ros-kilted-ros-base \
+    ros-kilted-slam-toolbox \
+    ros-kilted-foxglove-bridge \
+    ros-kilted-robot-state-publisher \
+    ros-kilted-joint-state-publisher \
+    ros-kilted-tf2-ros \
+    ros-kilted-tf2-tools \
+    ros-kilted-nav-msgs \
+    ros-kilted-sensor-msgs \
+    ros-kilted-geometry-msgs \
+    ros-kilted-rmw-cyclonedds-cpp \
+    ros-dev-tools \
+    python3.13 \
+    python3.13-venv \
+    python3.13-dev \
+    python3-pip \
+    usbutils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Setup Python virtual environment
+RUN python3.13 -m venv /opt/tumbller_venv \
+    && /opt/tumbller_venv/bin/pip install --upgrade pip \
+    && /opt/tumbller_venv/bin/pip install \
+       pyserial \
+       ruff \
+       mypy \
+       colcon-common-extensions
+
+ENV PATH="/opt/tumbller_venv/bin:$PATH"
+
+# Build workspace
+WORKDIR /ros2_ws
+COPY ros2_ws/ /ros2_ws/
+
+RUN /bin/bash -c "source /opt/ros/kilted/setup.bash \
+    && colcon build --symlink-install \
+       --cmake-args -DCMAKE_BUILD_TYPE=Release"
+
+# Setup bashrc with ROS environment
+RUN echo "source /opt/ros/kilted/setup.bash" >> /root/.bashrc \
+    && echo "source /ros2_ws/install/setup.bash" >> /root/.bashrc
+
+ENTRYPOINT ["/bin/bash", "-c", \
+  "source /opt/ros/kilted/setup.bash && source /ros2_ws/install/setup.bash && exec \"$@\"", "--"]
+CMD ["bash"]

@@ -1,0 +1,52 @@
+slam_toolbox:
+  ros__parameters:
+    # Solver configuration - Ceres with trust region method
+    solver_plugin: solver_plugins::CeresSolver
+    ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
+    ceres_preconditioner: SCHUR_JACOBI
+    ceres_trust_strategy: LEVENBERG_MARQUARDT
+    ceres_dogleg_type: TRADITIONAL_DOGLEG
+    ceres_loss_function: None
+
+    # Frame and topic configuration
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_link
+    scan_topic: /tumbller/scan
+    mode: mapping
+
+    # Data save configuration
+    use_map_saver: true
+    map_file_name: /tmp/tumbller_map
+    map_start_pose: [0.0, 0.0, 0.0]
+    map_start_at_dock: true
+
+    # Single-beam sensor limitations - DISABLED for accurate mapping
+    use_scan_matching: false
+    use_scan_barycenter: false
+    do_loop_closing: false
+
+    # Map resolution and range
+    resolution: 0.05
+    max_laser_range: 4.0
+    minimum_travel_distance: 0.10
+    minimum_travel_heading: 0.0873
+    minimum_time_interval: 0.0
+    map_update_interval: 1.0
+
+    # Scan buffer - single beam yields 1 reading per scan message
+    scan_buffer_size: 1
+    scan_buffer_maximum_scan_distance: 4.0
+
+    # Link matching disabled - single beam cannot match features
+    link_match_minimum_response_fine: 1.0
+    link_scan_maximum_distance: 0.0
+
+    # Occupancy grid thresholds
+    occ_thresh: 0.25
+    free_thresh: 0.196
+
+    # Performance tuning
+    threads: 1
+    transform_timeout: 0.5
+    tf_buffer_duration: 30.0

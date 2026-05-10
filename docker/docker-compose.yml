@@ -1,0 +1,29 @@
+version: "3.8"
+
+networks:
+  ros2_net:
+    driver: bridge
+
+services:
+  ros2:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.kilted
+    image: tumbller-ros2:kilted
+    container_name: tumbller_ros2
+    network_mode: host
+    privileged: true
+    environment:
+      - ROS_DOMAIN_ID=42
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    volumes:
+      - ../ros2_ws:/ros2_ws:rw
+      - ~/tumbller_bags:/tumbller_bags:rw
+      - /dev:/dev
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    command: >
+      bash -c "source /opt/ros/kilted/setup.bash &&
+               source /ros2_ws/install/setup.bash &&
+               ros2 launch tumbller_bringup tumbller.launch.py"
+    restart: unless-stopped

@@ -1,0 +1,17 @@
+std_msgs/Header header
+uint32 firmware_timestamp_ms
+int16 ax
+int16 ay
+int16 az
+int16 gx
+int16 gy
+int16 gz
+float32 kalman_angle
+int32 encoder_left_cumulative
+int32 encoder_right_cumulative
+float32 ultrasonic_cm
+float32 battery_voltage
+uint8 motion_mode
+uint8 function_mode
+bool left_ir_obstacle
+bool right_ir_obstacle

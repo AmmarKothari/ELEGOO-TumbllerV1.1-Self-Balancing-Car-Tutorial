@@ -1,0 +1,22 @@
+# QoS overrides for Tumbller topics
+# These settings ensure reliable delivery of sensor and state data
+
+/tumbller/imu/data:
+  reliability: reliable
+  durability: volatile
+
+/tumbller/odom:
+  reliability: reliable
+  durability: volatile
+
+/tumbller/scan:
+  reliability: reliable
+  durability: volatile
+
+/tumbller/battery_state:
+  reliability: reliable
+  durability: volatile
+
+/tumbller/robot_state:
+  reliability: reliable
+  durability: volatile

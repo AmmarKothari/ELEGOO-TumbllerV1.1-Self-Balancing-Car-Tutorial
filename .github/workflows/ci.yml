@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install linting and type checking tools
+        run: |
+          pip install --upgrade pip
+          pip install ruff mypy types-pyserial
+
+      - name: Run ruff check
+        run: ruff check ros2_ws/src/
+
+      - name: Run ruff format check
+        run: ruff format --check ros2_ws/src/
+
+      - name: Run mypy type checking
+        run: |
+          mypy ros2_ws/src/tumbller_hardware_interface/tumbller_hardware_interface/ \
+                ros2_ws/src/tumbller_data_collection/tumbller_data_collection/ \
+                --ignore-missing-imports
+
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install colcon and build tools
+        run: |
+          pip install --upgrade pip
+          pip install colcon-common-extensions
+
+      - name: Check ROS2 availability
+        run: |
+          if [ -f /opt/ros/kilted/setup.bash ]; then
+            echo "ROS2 Kilted found, sourcing setup"
+            source /opt/ros/kilted/setup.bash
+          else
+            echo "ROS2 Kilted not available in CI environment - skipping full build"
+          fi
+
+      - name: Build tumbller_msgs package
+        run: |
+          cd ros2_ws
+          if [ -f /opt/ros/kilted/setup.bash ]; then
+            source /opt/ros/kilted/setup.bash
+            colcon build --packages-select tumbller_msgs --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
+          else
+            echo "Skipping colcon build - ROS2 Kilted not available in CI environment"
+            echo "Full workspace build requires ROS2 Kilted container"
+          fi
+
+      - name: Display build results
+        if: always()
+        run: |
+          if [ -d ros2_ws/install ]; then
+            echo "Build artifacts created"
+            ls -la ros2_ws/install/ 2>/dev/null || echo "Install directory not fully populated"
+          else
+            echo "No build artifacts - ROS2 not available in CI"
+          fi

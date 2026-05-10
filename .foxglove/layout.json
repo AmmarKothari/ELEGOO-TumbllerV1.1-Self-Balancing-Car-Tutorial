@@ -1,0 +1,110 @@
+{
+  "configById": {
+    "3d!3d": {
+      "enableStats": false,
+      "layers": [
+        {
+          "layerId": "tf",
+          "label": "TF",
+          "visible": true
+        },
+        {
+          "layerId": "grid",
+          "label": "Grid",
+          "visible": false
+        }
+      ],
+      "meshUpAxis": "z",
+      "selectedRendererType": "webgl",
+      "transforms": {
+        "showLabel": false,
+        "edgeWidth": 1,
+        "lineWidth": 8,
+        "labelSize": 0.1,
+        "labelScale": 1,
+        "showAxes": true,
+        "showTrail": false,
+        "baseLink": "base_link"
+      }
+    },
+    "map!map": {
+      "layers": [
+        {
+          "layerId": "map",
+          "label": "Occupancy Grid",
+          "visible": true
+        }
+      ],
+      "colorMode": "colormap",
+      "colorInvertedColormap": false
+    },
+    "plot!plot-balance": {
+      "paths": [
+        {
+          "value": "/tumbller/balance_angle.data",
+          "label": "Balance Angle (deg)",
+          "lineSize": 2,
+          "type": "scatter"
+        }
+      ],
+      "title": "Balance Angle",
+      "xAxes": ["timestamp"],
+      "yScale": "linear"
+    },
+    "plot!plot-battery": {
+      "paths": [
+        {
+          "value": "/tumbller/battery_state.voltage",
+          "label": "Battery Voltage (V)",
+          "lineSize": 2,
+          "type": "scatter"
+        }
+      ],
+      "title": "Battery Voltage",
+      "xAxes": ["timestamp"],
+      "yScale": "linear"
+    },
+    "raw-messages!ir-obstacles": {
+      "topicPath": "/tumbller/ir_obstacles",
+      "messagePathFilter": ""
+    },
+    "raw-messages!robot-state": {
+      "topicPath": "/tumbller/robot_state",
+      "messagePathFilter": ""
+    }
+  },
+  "globalVariables": {},
+  "layout": "Grid",
+  "layoutConfig": {
+    "direction": "row",
+    "first": {
+      "direction": "column",
+      "first": "3d!3d",
+      "second": {
+        "direction": "row",
+        "first": "plot!plot-balance",
+        "second": "raw-messages!ir-obstacles",
+        "splitPercentage": 50
+      },
+      "splitPercentage": 50
+    },
+    "second": {
+      "direction": "column",
+      "first": "map!map",
+      "second": {
+        "direction": "row",
+        "first": "plot!plot-battery",
+        "second": "raw-messages!robot-state",
+        "splitPercentage": 50
+      },
+      "splitPercentage": 50
+    },
+    "splitPercentage": 50
+  },
+  "playbackConfig": {
+    "speed": 1,
+    "autoplay": false
+  },
+  "selectedPanelIds": [],
+  "version": 1
+}
