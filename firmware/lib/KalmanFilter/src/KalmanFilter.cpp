@@ -4,7 +4,7 @@ void KalmanFilter::Yiorderfilter(float angle_m, float gyro_m,float dt,float K1) 
   angle6 = K1 * angle_m + (1 - K1) * (angle6 + gyro_m * dt);
 }
 
-void KalmanFilter::Kalman_Filter(double angle_m, double gyro_m,float dt,float Q_angle,float Q_gyro,float R_angle,float C_0) {
+void KalmanFilter::Kalman_Filter(float angle_m, float gyro_m,float dt,float Q_angle,float Q_gyro,float R_angle,float C_0) {
   angle += (gyro_m - q_bias) * dt;
   angle_err = angle_m - angle;
   Pdot[0] = Q_angle - P[0][1] - P[1][0];
@@ -32,8 +32,8 @@ void KalmanFilter::Kalman_Filter(double angle_m, double gyro_m,float dt,float Q_
 }
 
 void KalmanFilter::Angle(int16_t ax, int16_t ay, int16_t az, int16_t gx, int16_t gy, int16_t gz, float dt, float Q_angle, float Q_gyro, float R_angle, float C_0, float K1) {
-  float Angle = atan2(ay , az) * 57.3;
-  Gyro_x = (gx - 128.1) / 131;
+  float Angle = atan2f((float)ay, (float)az) * 57.2957795f;
+  Gyro_x = ((float)gx - gyro_x_bias) / 131.0f;
   Kalman_Filter(Angle, Gyro_x, dt, Q_angle, Q_gyro, R_angle, C_0);
-  Gyro_z = -gz / 131;
+  Gyro_z = -((float)gz - gyro_z_bias) / 131.0f;
 }

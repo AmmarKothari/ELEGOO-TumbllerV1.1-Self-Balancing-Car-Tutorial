@@ -224,12 +224,13 @@ void setup()
     rgb.setBrightness(50);
     rgb.show();
 
-    carInitialize(); // starts the 5 ms MsTimer2 ISR
+    carInitialize(); // starts the 5 ms MsTimer2 ISR, runs gyro bias calibration
 
     last_sensor_tx_ms = millis();
     last_heartbeat_ms = millis();
 
-    delay(2000); // let IMU settle; robot starts balancing automatically
+    delay(2000); // let IMU and Kalman filter settle before measuring angle zero
+    carCalibrate(); // set angle_zero to the robot's measured mechanical balance point
 }
 
 // ---------------------------------------------------------------------------
