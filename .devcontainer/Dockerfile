@@ -50,7 +50,10 @@ RUN apt-get update && apt-get install -y \
     bash-completion \
     && rm -rf /var/lib/apt/lists/*
 
-# Python 3.13 venv for project tooling
+# Python 3.13 venv for project tooling.
+# catkin_pkg is included so ament_cmake build scripts work even when cmake
+# discovers this venv's Python via PATH (VS Code sources .bashrc before
+# running postCreateCommand, so the venv is always in PATH during builds).
 RUN python3.13 -m venv /opt/tumbller_venv \
     && /opt/tumbller_venv/bin/pip install --upgrade pip \
     && /opt/tumbller_venv/bin/pip install \
@@ -58,16 +61,19 @@ RUN python3.13 -m venv /opt/tumbller_venv \
        ruff \
        mypy \
        types-pyserial \
-       platformio
+       platformio \
+       catkin_pkg \
+       empy==3.3.4 \
+       lark==1.1.9
+
+ENV PATH="/opt/tumbller_venv/bin:$PATH"
 
 # rosdep init (run update in postCreateCommand so it gets the latest index)
 RUN rosdep init || true
 
-# Shell setup for interactive terminals.
-# The venv is added to PATH here (not via ENV) so cmake/colcon use system
-# Python (which has catkin_pkg, empy, etc.) rather than the venv Python.
+# Shell setup: source ROS2 in every interactive shell.
+# The workspace source is added by setup.sh after the first build.
 RUN echo "source /opt/ros/kilted/setup.bash" >> /root/.bashrc \
-    && echo "export PATH=/opt/tumbller_venv/bin:\$PATH" >> /root/.bashrc \
     && echo "export ROS_DOMAIN_ID=42" >> /root/.bashrc \
     && echo "export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp" >> /root/.bashrc \
     && echo 'if [ -f /workspace/ros2_ws/install/setup.bash ]; then' >> /root/.bashrc \

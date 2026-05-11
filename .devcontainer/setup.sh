@@ -23,7 +23,9 @@ echo "==> Building ROS2 workspace..."
 set +u
 colcon build \
     --symlink-install \
-    --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    --cmake-args \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DPython3_EXECUTABLE=/usr/bin/python3.12 \
     --event-handlers console_cohesion+
 set -u
 
