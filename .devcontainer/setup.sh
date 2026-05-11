@@ -16,6 +16,9 @@ set -u
 cd "$WORKSPACE/ros2_ws"
 rosdep install --from-paths src --ignore-src -r -y
 
+echo "==> Cleaning stale build artifacts..."
+rm -rf "$WORKSPACE/ros2_ws/build" "$WORKSPACE/ros2_ws/install" "$WORKSPACE/ros2_ws/log"
+
 echo "==> Building ROS2 workspace..."
 set +u
 colcon build \

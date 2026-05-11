@@ -60,14 +60,14 @@ RUN python3.13 -m venv /opt/tumbller_venv \
        types-pyserial \
        platformio
 
-ENV PATH="/opt/tumbller_venv/bin:$PATH"
-
 # rosdep init (run update in postCreateCommand so it gets the latest index)
 RUN rosdep init || true
 
-# Shell setup: source ROS2 in every interactive shell.
-# The workspace source is added by setup.sh after the first build.
+# Shell setup for interactive terminals.
+# The venv is added to PATH here (not via ENV) so cmake/colcon use system
+# Python (which has catkin_pkg, empy, etc.) rather than the venv Python.
 RUN echo "source /opt/ros/kilted/setup.bash" >> /root/.bashrc \
+    && echo "export PATH=/opt/tumbller_venv/bin:\$PATH" >> /root/.bashrc \
     && echo "export ROS_DOMAIN_ID=42" >> /root/.bashrc \
     && echo "export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp" >> /root/.bashrc \
     && echo 'if [ -f /workspace/ros2_ws/install/setup.bash ]; then' >> /root/.bashrc \
