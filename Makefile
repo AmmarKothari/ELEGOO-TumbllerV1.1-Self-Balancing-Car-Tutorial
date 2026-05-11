@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: build flash monitor docker-build docker-run run slam sim record replay foxglove clean help
+.PHONY: build flash monitor docker-build docker-run run slam sim drive record replay foxglove clean help
 
 SERIAL_PORT ?= /dev/ttyUSB0
 BAUD ?= 115200
@@ -19,6 +19,7 @@ help:
 	@echo "  make slam               - Launch SLAM mapping (needs hardware)"
 	@echo "  make sim                - Launch full sim stack (no hardware needed)"
 	@echo "  make sim OBSTACLE=1.5   - Sim with a wall 1.5 m ahead"
+	@echo "  make drive              - Keyboard teleop (run alongside sim or run)"
 	@echo "  make record             - Launch with rosbag2 recording"
 	@echo "  make replay BAG=<path>  - Replay a recorded bag"
 	@echo "  make foxglove           - Open Foxglove Studio connection info"
@@ -50,6 +51,11 @@ slam:
 sim:
 	. ros2_ws/install/setup.bash && \
 	ros2 launch tumbller_bringup sim.launch.py obstacle_range_m:=$(OBSTACLE)
+
+drive:
+	. ros2_ws/install/setup.bash && \
+	ros2 run teleop_twist_keyboard teleop_twist_keyboard \
+	    --ros-args --remap cmd_vel:=/tumbller/cmd_vel
 
 record:
 	. ros2_ws/install/setup.bash && \
