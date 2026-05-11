@@ -1,0 +1,62 @@
+{
+    "name": "Tumbller ROS2 Dev",
+    "build": {
+        "dockerfile": "Dockerfile",
+        "context": ".."
+    },
+
+    "workspaceFolder": "/workspace",
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+
+    "runArgs": [
+        "--privileged",
+        "--network=host"
+    ],
+
+    "mounts": [
+        "source=/dev,target=/dev,type=bind"
+    ],
+
+    "postCreateCommand": "bash /workspace/.devcontainer/setup.sh",
+
+    "remoteEnv": {
+        "ROS_DOMAIN_ID": "42",
+        "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp"
+    },
+
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-python.python",
+                "ms-python.mypy-type-checker",
+                "charliermarsh.ruff",
+                "ms-vscode.cpptools",
+                "platformio.platformio-ide",
+                "ms-iot.vscode-ros",
+                "twxs.cmake",
+                "ms-vscode.cmake-tools",
+                "foxglove.foxglove-studio"
+            ],
+            "settings": {
+                "python.defaultInterpreterPath": "/opt/tumbller_venv/bin/python",
+                "python.analysis.extraPaths": [
+                    "/workspace/ros2_ws/install/tumbller_msgs/lib/python3.13/site-packages",
+                    "/workspace/ros2_ws/install/tumbller_hardware_interface/lib/python3.13/site-packages",
+                    "/workspace/ros2_ws/install/tumbller_sim/lib/python3.13/site-packages",
+                    "/workspace/ros2_ws/install/tumbller_data_collection/lib/python3.13/site-packages"
+                ],
+                "mypy-type-checker.path": ["/opt/tumbller_venv/bin/mypy"],
+                "[python]": {
+                    "editor.defaultFormatter": "charliermarsh.ruff",
+                    "editor.formatOnSave": true
+                },
+                "C_Cpp.default.compilerPath": "/usr/bin/gcc",
+                "ros.distro": "kilted",
+                "terminal.integrated.env.linux": {
+                    "ROS_DOMAIN_ID": "42",
+                    "RMW_IMPLEMENTATION": "rmw_cyclonedds_cpp"
+                }
+            }
+        }
+    }
+}

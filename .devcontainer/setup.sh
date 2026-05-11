@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# postCreateCommand — runs once after the container is created.
+# Safe to re-run manually: idempotent.
+set -euo pipefail
+
+WORKSPACE=/workspace
+
+echo "==> Updating rosdep index..."
+rosdep update --rosdistro kilted
+
+echo "==> Installing ROS2 dependencies from workspace..."
+source /opt/ros/kilted/setup.bash
+cd "$WORKSPACE/ros2_ws"
+rosdep install --from-paths src --ignore-src -r -y
+
+echo "==> Building ROS2 workspace..."
+colcon build \
+    --symlink-install \
+    --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    --event-handlers console_cohesion+
+
+echo "==> Setting up PlatformIO udev rules for firmware flashing..."
+# Allows /dev/ttyUSB* access without sudo inside the container
+curl -fsSL https://raw.githubusercontent.com/platformio/platformio-core/develop/platformio/assets/system/99-platformio-udev.rules \
+    -o /etc/udev/rules.d/99-platformio-udev.rules 2>/dev/null || true
+
+echo ""
+echo "=========================================="
+echo " Tumbller dev container ready!"
+echo ""
+echo "  Sim (no hardware):  make sim"
+echo "  Drive:              ros2 run teleop_twist_keyboard teleop_twist_keyboard \\"
+echo "                          --ros-args --remap cmd_vel:=/tumbller/cmd_vel"
+echo "  Foxglove:           ws://localhost:8765"
+echo "  Flash firmware:     make flash SERIAL_PORT=/dev/ttyUSB0"
+echo "=========================================="
