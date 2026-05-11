@@ -1,6 +1,9 @@
 # Dev container image — installs all deps but does NOT copy the workspace.
 # The workspace is bind-mounted by devcontainer.json so edits are live.
-FROM ubuntu:25.04
+#
+# Base: Ubuntu 24.04 (Noble) — the only Ubuntu release with ROS2 Kilted packages.
+# Python 3.13 comes from the deadsnakes PPA (Noble ships with 3.12).
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV ROS_DISTRO=kilted
@@ -13,13 +16,14 @@ RUN apt-get update && apt-get install -y locales \
     && update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 \
     && rm -rf /var/lib/apt/lists/*
 
-# ROS2 Kilted apt repo
+# ROS2 Kilted apt repo + deadsnakes PPA for Python 3.13
 RUN apt-get update && apt-get install -y software-properties-common curl gnupg2 \
     && curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
        -o /usr/share/keyrings/ros-archive-keyring.gpg \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] \
        http://packages.ros.org/ros2/ubuntu noble main" \
        > /etc/apt/sources.list.d/ros2.list \
+    && add-apt-repository -y ppa:deadsnakes/ppa \
     && rm -rf /var/lib/apt/lists/*
 
 # ROS2 desktop + tooling

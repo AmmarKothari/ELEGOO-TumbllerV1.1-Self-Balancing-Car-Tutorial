@@ -13,10 +13,6 @@
         "--network=host"
     ],
 
-    "mounts": [
-        "source=/dev,target=/dev,type=bind"
-    ],
-
     "postCreateCommand": "bash /workspace/.devcontainer/setup.sh",
 
     "remoteEnv": {
