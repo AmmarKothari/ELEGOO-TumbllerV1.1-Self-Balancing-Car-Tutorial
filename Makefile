@@ -1,3 +1,5 @@
+SHELL := /bin/bash
+
 .PHONY: build flash monitor docker-build docker-run run slam sim record replay foxglove clean help
 
 SERIAL_PORT ?= /dev/ttyUSB0
