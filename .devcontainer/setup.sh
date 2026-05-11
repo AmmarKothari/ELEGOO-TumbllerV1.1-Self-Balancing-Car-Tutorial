@@ -9,15 +9,20 @@ echo "==> Updating rosdep index..."
 rosdep update --rosdistro kilted
 
 echo "==> Installing ROS2 dependencies from workspace..."
+# ROS2 setup scripts reference variables that may be unset; disable nounset temporarily.
+set +u
 source /opt/ros/kilted/setup.bash
+set -u
 cd "$WORKSPACE/ros2_ws"
 rosdep install --from-paths src --ignore-src -r -y
 
 echo "==> Building ROS2 workspace..."
+set +u
 colcon build \
     --symlink-install \
     --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     --event-handlers console_cohesion+
+set -u
 
 echo "==> Setting up PlatformIO udev rules for firmware flashing..."
 # Allows /dev/ttyUSB* access without sudo inside the container
