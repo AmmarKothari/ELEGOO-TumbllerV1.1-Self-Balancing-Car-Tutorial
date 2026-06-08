@@ -141,7 +141,8 @@ uint8_t proto_build_heartbeat(uint32_t uptime_ms, uint8_t *out_buf)
 //         0xFF on checksum mismatch.
 // ---------------------------------------------------------------------------
 uint8_t proto_parse_frame(const uint8_t *raw, uint8_t raw_len,
-                           CmdMotionPayload *cmd_motion, uint8_t *reset_odom)
+                           CmdMotionPayload *cmd_motion, uint8_t *reset_odom,
+                           CmdVelocityPayload *cmd_vel)
 {
     if (raw_len < 3) return 0x00; // minimum: type + len + checksum
 
@@ -167,6 +168,11 @@ uint8_t proto_parse_frame(const uint8_t *raw, uint8_t raw_len,
     case MSG_CMD_RESET_ODOM:
         *reset_odom = 1;
         return MSG_CMD_RESET_ODOM;
+
+    case MSG_CMD_VELOCITY:
+        if (payload_len < CMD_VELOCITY_PAYLOAD_LEN) return 0x00;
+        memcpy(cmd_vel, payload, sizeof(CmdVelocityPayload));
+        return MSG_CMD_VELOCITY;
 
     default:
         return 0x00;
