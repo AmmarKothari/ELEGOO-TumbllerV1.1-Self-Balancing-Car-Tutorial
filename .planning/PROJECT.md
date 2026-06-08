@@ -21,6 +21,8 @@ A self-balancing robot that maps its environment in real-time over Bluetooth and
 - ✓ URDF model with base_link, wheels, imu_link, ultrasonic_link — existing
 - ✓ CI pipeline (lint + colcon build) — existing
 - ✓ Docker / devcontainer build — existing
+- ✓ **INFRA-01**: Dev environment locked to Ubuntu 24.04 / Python 3.12 — all references reconciled (Validated in Phase 1: Infrastructure & Environment)
+- ✓ **INFRA-02**: Docker image and devcontainer provisioned with Nav2, slam_toolbox, robot_localization, twist_mux packages (Validated in Phase 1: Infrastructure & Environment)
 
 ### Active
 
@@ -100,4 +102,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-06-05 after initialization*
+*Last updated: 2026-06-08 — Phase 1 complete: dev environment locked to Ubuntu 24.04 / Python 3.12, Nav2 packages provisioned*
