@@ -18,6 +18,7 @@ MSG_SENSOR_DATA    = 0x01
 MSG_CMD_MOTION     = 0x02
 MSG_CMD_RESET_ODOM = 0x03
 MSG_HEARTBEAT      = 0x04
+MSG_CMD_VELOCITY   = 0x05
 
 # ---------------------------------------------------------------------------
 # Sensor data struct
@@ -252,3 +253,13 @@ def encode_cmd_motion(motion_mode: int, function_mode: int) -> bytes:
 def encode_cmd_reset_odom() -> bytes:
     """Build the wire frame for CMD_RESET_ODOM (msg type 0x03, no payload)."""
     return build_frame(MSG_CMD_RESET_ODOM, b"")
+
+
+def encode_cmd_velocity(linear_mm_s: int, angular_mrad_s: int) -> bytes:
+    """Build the wire frame for CMD_VELOCITY (msg type 0x05, 4-byte payload).
+
+    Both arguments must be pre-clamped to int16 range [-32768, 32767] by the caller.
+    payload = int16 linear_mm_s (little-endian) + int16 angular_mrad_s (little-endian)
+    """
+    payload = struct.pack("<hh", linear_mm_s, angular_mrad_s)
+    return build_frame(MSG_CMD_VELOCITY, payload)
