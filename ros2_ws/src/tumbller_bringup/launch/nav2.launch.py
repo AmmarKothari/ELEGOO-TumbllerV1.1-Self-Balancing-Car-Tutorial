@@ -13,7 +13,8 @@ Replace with slam_toolbox localization mode in Phase 6.
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration
+from launch.conditions import UnlessCondition
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 import os
@@ -112,11 +113,17 @@ def generate_launch_description():
     # 8. lifecycle_manager — manages Nav2 lifecycle nodes (NOT the EKF node,
     #    which is a regular ROS2 node, not a lifecycle node).
     #    node_names must exactly match the name= fields of nodes 2,4,5,6,7 above.
+    #    autostart=false when map:="" so map_server fails cleanly instead of
+    #    triggering a cascade lifecycle teardown of all Nav2 nodes (WR-03).
+    map_provided = PythonExpression(["'", LaunchConfiguration('map'), "' != ''"])
     lifecycle_manager_node = Node(
         package='nav2_lifecycle_manager',
         executable='lifecycle_manager',
         name='lifecycle_manager_navigation',
-        parameters=[nav2_params_path, {'use_sim_time': use_sim_time}],
+        parameters=[nav2_params_path, {
+            'use_sim_time': use_sim_time,
+            'autostart': map_provided,
+        }],
         output='screen',
     )
 
