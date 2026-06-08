@@ -1,4 +1,4 @@
-FROM ubuntu:25.04
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV ROS_DISTRO=kilted
@@ -33,22 +33,29 @@ RUN apt-get update && apt-get install -y \
     ros-kilted-sensor-msgs \
     ros-kilted-geometry-msgs \
     ros-kilted-rmw-cyclonedds-cpp \
+    ros-kilted-xacro \
+    ros-kilted-teleop-twist-keyboard \
+    ros-kilted-navigation2 \
+    ros-kilted-nav2-bringup \
+    ros-kilted-robot-localization \
+    ros-kilted-twist-mux \
     ros-dev-tools \
-    python3.13 \
-    python3.13-venv \
-    python3.13-dev \
+    python3.12 \
+    python3.12-venv \
+    python3.12-dev \
     python3-pip \
     usbutils \
     && rm -rf /var/lib/apt/lists/*
 
 # Setup Python virtual environment
-RUN python3.13 -m venv /opt/tumbller_venv \
+RUN python3.12 -m venv --system-site-packages /opt/tumbller_venv \
     && /opt/tumbller_venv/bin/pip install --upgrade pip \
     && /opt/tumbller_venv/bin/pip install \
        pyserial \
        ruff \
        mypy \
-       colcon-common-extensions
+       colcon-common-extensions \
+       numpy
 
 ENV PATH="/opt/tumbller_venv/bin:$PATH"
 
@@ -56,7 +63,8 @@ ENV PATH="/opt/tumbller_venv/bin:$PATH"
 WORKDIR /ros2_ws
 COPY ros2_ws/ /ros2_ws/
 
-RUN /bin/bash -c "source /opt/ros/kilted/setup.bash \
+RUN rm -rf /ros2_ws/build /ros2_ws/install /ros2_ws/log \
+    && /bin/bash -c "source /opt/ros/kilted/setup.bash \
     && colcon build --symlink-install \
        --cmake-args -DCMAKE_BUILD_TYPE=Release"
 
