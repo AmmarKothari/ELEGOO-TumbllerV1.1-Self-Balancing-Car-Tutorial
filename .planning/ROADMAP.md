@@ -72,6 +72,10 @@ Plans:
 3. `map_saver_cli` produces a valid `.pgm` + `.yaml` pair and `map_server` reloads it.
 4. The `teleop_twist_keyboard` launch file starts with correct topic remapping onto the cmd_vel chain (`ros2 topic info` confirms the connection).
 
+**Plans:** 1 plan
+Plans:
+- [ ] 04-01-PLAN.md — EKF config, bridge publish_tf params, Nav2 lifecycle launch, map save/load, teleop wiring, bag replay validation
+
 ---
 
 ### Phase 5: Balance Tuning & Bluetooth
