@@ -38,6 +38,10 @@
 2. `pio run -e nano328old` compiles the firmware with zero errors.
 3. A `CMD_VELOCITY` message (int16 linear + int16 angular) is defined in `protocol.h`/`protocol.cpp` and parsed in the RX state machine, replacing the bang-bang motion-mode path.
 
+**Plans:** 1 plan
+Plans:
+- [ ] 02-01-PLAN.md — Restore main.cpp from main.cpp.full and add CMD_VELOCITY protocol message
+
 ---
 
 ### Phase 3: ROS2 Pipeline Code
