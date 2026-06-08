@@ -33,7 +33,6 @@ from std_msgs.msg import Empty, Float32
 from tumbller_hardware_interface.protocol import (
     MSG_HEARTBEAT,
     MSG_SENSOR_DATA,
-    cobs_decode,
     decode_sensor_data,
     encode_cmd_reset_odom,
     encode_cmd_velocity,
@@ -242,12 +241,8 @@ class SerialBridgeNode(rclpy.node.Node):
 
     def _process_frame(self, raw_cobs: bytes) -> None:
         """Decode a COBS frame and dispatch to the appropriate handler."""
-        decoded = cobs_decode(raw_cobs)
-        if decoded is None:
-            self.get_logger().debug("COBS decode failed")
-            return
-
-        result = parse_frame(decoded)
+        # parse_frame handles COBS decode internally — do not pre-decode here.
+        result = parse_frame(raw_cobs)
         if result is None:
             self.get_logger().debug("Frame parse / checksum failed")
             return
@@ -280,7 +275,7 @@ class SerialBridgeNode(rclpy.node.Node):
         if self._first_timestamp_ms is None:
             self._first_timestamp_ms = sd.timestamp_ms
             self._epoch_base_ns = self.get_clock().now().nanoseconds
-        delta_ns = (sd.timestamp_ms - self._first_timestamp_ms) * 1_000_000
+        delta_ns = ((sd.timestamp_ms - self._first_timestamp_ms) % (1 << 32)) * 1_000_000
         stamp_ns = self._epoch_base_ns + delta_ns
         _stamp_msg = Time(nanoseconds=stamp_ns).to_msg()
 
@@ -304,7 +299,7 @@ class SerialBridgeNode(rclpy.node.Node):
 
         # Odom twist velocity (ROS2-02) — requires dt from firmware timestamps
         if self._prev_timestamp_ms is not None:
-            _dt = (sd.timestamp_ms - self._prev_timestamp_ms) / 1000.0
+            _dt = ((sd.timestamp_ms - self._prev_timestamp_ms) % (1 << 32)) / 1000.0
             if _dt > 0.0:
                 _odom_vx = _delta_s    / _dt
                 _odom_wz = _delta_theta / _dt
@@ -523,9 +518,11 @@ class SerialBridgeNode(rclpy.node.Node):
           x, y updated along direction mid_theta = theta + delta_theta/2
         Returns updated (x, y, theta, delta_s, delta_theta) without mutating instance state.
         """
-        # Caller guarantees prevs are seeded before calling (seeding guard in _handle_sensor_data)
-        assert self._enc_left_prev is not None
-        assert self._enc_right_prev is not None
+        # Caller guarantees prevs are seeded before calling (seeding guard in _handle_sensor_data).
+        # If a concurrent reset races between the seeding-guard check and this call,
+        # treat it as an un-seeded frame and return zero deltas safely.
+        if self._enc_left_prev is None or self._enc_right_prev is None:
+            return self._x, self._y, self._theta, 0.0, 0.0
         delta_left  = (enc_left_new  - self._enc_left_prev)  * self._meters_per_count
         delta_right = (enc_right_new - self._enc_right_prev) * self._meters_per_count
         delta_s     = (delta_right + delta_left) / 2.0
