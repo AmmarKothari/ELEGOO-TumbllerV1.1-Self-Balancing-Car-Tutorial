@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#define LIBCALL_PINCHANGEINT
 #include <PinChangeInt.h>
 #include <Adafruit_NeoPixel.h>
 #include "pins.h"
@@ -182,10 +183,11 @@ static bool processSerialByte(uint8_t b)
             uint8_t dec_len = cobs_decode(rx_buf, enc_len, decoded);
 
             if (dec_len > 0) {
-                CmdMotionPayload cmd_motion = {};
-                uint8_t          reset_odom = 0;
+                CmdMotionPayload  cmd_motion = {};
+                CmdVelocityPayload cmd_vel   = {};
+                uint8_t            reset_odom = 0;
                 uint8_t result = proto_parse_frame(decoded, dec_len,
-                                                   &cmd_motion, &reset_odom);
+                                                   &cmd_motion, &reset_odom, &cmd_vel);
 
                 if (result == MSG_CMD_MOTION) {
                     noInterrupts();
@@ -197,6 +199,18 @@ static bool processSerialByte(uint8_t b)
                     noInterrupts();
                     encoder_left_cumulative  = 0;
                     encoder_right_cumulative = 0;
+                    interrupts();
+                    frame_processed = true;
+                } else if (result == MSG_CMD_VELOCITY) {
+                    noInterrupts();
+                    setting_car_speed  = (int)(cmd_vel.linear_mm_s  / CMD_VEL_SPEED_SCALE);
+                    setting_turn_speed = (int)(cmd_vel.angular_mrad_s / CMD_VEL_TURN_SCALE);
+                    // Use STANDBY (not STOP) for zero velocity so the ISR does not
+                    // zero setting_car_speed on the next tick.  STOP is reserved for
+                    // fall detection and low-battery shutdown.
+                    motion_mode   = (cmd_vel.linear_mm_s == 0 && cmd_vel.angular_mrad_s == 0)
+                                    ? STANDBY : FORWARD;
+                    function_mode = IDLE;
                     interrupts();
                     frame_processed = true;
                 }
@@ -214,8 +228,10 @@ static bool processSerialByte(uint8_t b)
 void setup()
 {
     Serial.begin(115200);
+    Serial.println("DBG:start");
 
     sensorsInit();
+    Serial.println("DBG:sensors");
 
     pinMode(KEY_MODE, INPUT_PULLUP);
     attachPinChangeInterrupt(KEY_MODE, keyModeISR, FALLING);
@@ -223,14 +239,17 @@ void setup()
     rgb.begin();
     rgb.setBrightness(50);
     rgb.show();
+    Serial.println("DBG:rgb");
 
     carInitialize(); // starts the 5 ms MsTimer2 ISR, runs gyro bias calibration
+    Serial.println("DBG:carinit");
 
     last_sensor_tx_ms = millis();
     last_heartbeat_ms = millis();
 
     delay(2000); // let IMU and Kalman filter settle before measuring angle zero
     carCalibrate(); // set angle_zero to the robot's measured mechanical balance point
+    Serial.println("DBG:ready");
 }
 
 // ---------------------------------------------------------------------------
