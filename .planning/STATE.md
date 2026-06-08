@@ -2,7 +2,7 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_plan
+status: ready_to_execute
 last_updated: 2026-06-07T00:00:00.000Z
 progress:
   total_phases: 7
@@ -10,7 +10,7 @@ progress:
   total_plans: 2
   completed_plans: 2
   percent: 28
-stopped_at: Phase 2 complete (02-01) — ready to plan Phase 3
+stopped_at: Phase 3 planned (03-01-PLAN.md) — ready to execute
 ---
 
 # Project State
@@ -39,7 +39,7 @@ See: .planning/PROJECT.md
 
 ## Active Work
 
-Phase 2 complete (02-01). Firmware restored from main.cpp.full; CMD_VELOCITY (0x05) added to protocol; pio build SUCCESS (RAM 41.3%, Flash 50.9%). Notable deviation: platformio.ini src_filter fixed to include all source files. Ready to plan Phase 3.
+Phase 3 plan complete (03-01-PLAN.md). 5 tasks: timestamp rebase, odom twist + covariances, CMD_VELOCITY sender (PROTO-02), cmd_reset_odom subscriber (PROTO-03), nav2_velocity_smoother in launch. Task 5 is human-verify (Docker smoother param check). Ready to execute.
 
 ## Decisions
 
