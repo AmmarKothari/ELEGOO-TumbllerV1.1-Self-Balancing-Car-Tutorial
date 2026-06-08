@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_execute
+status: ready_to_plan
 last_updated: 2026-06-07T00:00:00.000Z
 progress:
   total_phases: 7
-  completed_phases: 1
-  total_plans: 1
-  completed_plans: 1
-  percent: 14
-stopped_at: Phase 2 planned (02-01-PLAN.md) — ready to execute
+  completed_phases: 2
+  total_plans: 2
+  completed_plans: 2
+  percent: 28
+stopped_at: Phase 2 complete (02-01) — ready to plan Phase 3
 ---
 
 # Project State
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md
 | # | Phase | Status |
 |---|-------|--------|
 | 1 | Infrastructure & Environment | Complete |
-| 2 | Firmware Restore & Protocol Extension | Pending |
+| 2 | Firmware Restore & Protocol Extension | Complete |
 | 3 | ROS2 Pipeline Code | Pending |
 | 4 | Nav2 & EKF Config | Pending |
 | 5 | Balance Tuning & Bluetooth | Pending |
@@ -39,13 +39,15 @@ See: .planning/PROJECT.md
 
 ## Active Work
 
-Phase 2 plan complete (02-01-PLAN.md). 3 tasks: extend protocol layer, restore main.cpp from main.cpp.full with CMD_VELOCITY dispatch, compile verify. Ready to execute.
+Phase 2 complete (02-01). Firmware restored from main.cpp.full; CMD_VELOCITY (0x05) added to protocol; pio build SUCCESS (RAM 41.3%, Flash 50.9%). Notable deviation: platformio.ini src_filter fixed to include all source files. Ready to plan Phase 3.
 
 ## Decisions
 
 - Reconciled entire repo to Ubuntu 24.04 / Python 3.12 (matches ROS2 Kilted apt binaries); removed deadsnakes PPA from devcontainer.
 - Kept production Dockerfile base as `ubuntu:24.04` rather than switching to `ros:kilted-ros-base` (preserve existing structure).
 - Fixed all stale 3.13/25.04 occurrences (including ones beyond the plan's explicit enumeration) to satisfy the zero-match success criterion.
+- CMD_VELOCITY (0x05): int16 linear_mm_s + int16 angular_mrad_s; scale constants CMD_VEL_SPEED_SCALE=10 / CMD_VEL_TURN_SCALE=10 with #ifndef guards for Phase 5 hardware tuning.
+- platformio.ini src_filter replaced with build_src_filter = +<*.cpp> to include balance.cpp/sensors.cpp/protocol.cpp (stub-phase leftover excluded them, causing 30+ linker errors).
 
 ## Notes
 
