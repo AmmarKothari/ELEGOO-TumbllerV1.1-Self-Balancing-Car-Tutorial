@@ -2,7 +2,7 @@
 # The workspace is bind-mounted by devcontainer.json so edits are live.
 #
 # Base: Ubuntu 24.04 (Noble) — the only Ubuntu release with ROS2 Kilted packages.
-# Python 3.13 comes from the deadsnakes PPA (Noble ships with 3.12).
+# Python 3.12 is the system Python shipped with Ubuntu 24.04 (Noble).
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -16,14 +16,13 @@ RUN apt-get update && apt-get install -y locales \
     && update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 \
     && rm -rf /var/lib/apt/lists/*
 
-# ROS2 Kilted apt repo + deadsnakes PPA for Python 3.13
+# ROS2 Kilted apt repo
 RUN apt-get update && apt-get install -y software-properties-common curl gnupg2 \
     && curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
        -o /usr/share/keyrings/ros-archive-keyring.gpg \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] \
        http://packages.ros.org/ros2/ubuntu noble main" \
        > /etc/apt/sources.list.d/ros2.list \
-    && add-apt-repository -y ppa:deadsnakes/ppa \
     && rm -rf /var/lib/apt/lists/*
 
 # ROS2 desktop + tooling
@@ -36,11 +35,14 @@ RUN apt-get update && apt-get install -y \
     ros-kilted-tf2-tools \
     ros-kilted-nav2-bringup \
     ros-kilted-teleop-twist-keyboard \
+    ros-kilted-navigation2 \
+    ros-kilted-robot-localization \
+    ros-kilted-twist-mux \
     ros-kilted-rmw-cyclonedds-cpp \
     ros-dev-tools \
-    python3.13 \
-    python3.13-venv \
-    python3.13-dev \
+    python3.12 \
+    python3.12-venv \
+    python3.12-dev \
     python3-pip \
     python3-colcon-common-extensions \
     python3-rosdep \
@@ -50,11 +52,11 @@ RUN apt-get update && apt-get install -y \
     bash-completion \
     && rm -rf /var/lib/apt/lists/*
 
-# Python 3.13 venv for project tooling.
+# Python 3.12 venv for project tooling.
 # catkin_pkg is included so ament_cmake build scripts work even when cmake
 # discovers this venv's Python via PATH (VS Code sources .bashrc before
 # running postCreateCommand, so the venv is always in PATH during builds).
-RUN python3.13 -m venv /opt/tumbller_venv \
+RUN python3.12 -m venv /opt/tumbller_venv \
     && /opt/tumbller_venv/bin/pip install --upgrade pip \
     && /opt/tumbller_venv/bin/pip install \
        pyserial \
