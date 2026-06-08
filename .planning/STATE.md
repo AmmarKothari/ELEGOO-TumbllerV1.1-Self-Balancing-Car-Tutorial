@@ -2,7 +2,7 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_plan
+status: ready_to_execute
 last_updated: 2026-06-07T00:00:00.000Z
 progress:
   total_phases: 7
@@ -10,7 +10,7 @@ progress:
   total_plans: 3
   completed_plans: 3
   percent: 43
-stopped_at: Phase 3 complete (03-01) — ready to plan Phase 4
+stopped_at: Phase 4 planned (04-01-PLAN.md) — ready to execute
 ---
 
 # Project State
@@ -39,7 +39,7 @@ See: .planning/PROJECT.md
 
 ## Active Work
 
-Phase 3 complete (03-01). Firmware timestamp rebase, odom twist + slip-honest covariances, TwistStamped migration, CMD_VELOCITY sender (PROTO-02), cmd_reset_odom subscriber (PROTO-03), nav2_velocity_smoother in launch. 6 pytest tests pass. CHECK 1 (Docker smoother param) human_needed. Ready to plan Phase 4.
+Phase 4 plan complete (04-01-PLAN.md). 4 tasks: EKF config + publish_tf gates, Nav2 lifecycle launch, map save/load + teleop + Makefile fixes, bag replay infra. Task 5 human-verify (Docker EKF/Nav2 checks). Ready to execute.
 
 ## Decisions
 
