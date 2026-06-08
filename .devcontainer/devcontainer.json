@@ -36,10 +36,10 @@
             "settings": {
                 "python.defaultInterpreterPath": "/opt/tumbller_venv/bin/python",
                 "python.analysis.extraPaths": [
-                    "/workspace/ros2_ws/install/tumbller_msgs/lib/python3.13/site-packages",
-                    "/workspace/ros2_ws/install/tumbller_hardware_interface/lib/python3.13/site-packages",
-                    "/workspace/ros2_ws/install/tumbller_sim/lib/python3.13/site-packages",
-                    "/workspace/ros2_ws/install/tumbller_data_collection/lib/python3.13/site-packages"
+                    "/workspace/ros2_ws/install/tumbller_msgs/lib/python3.12/site-packages",
+                    "/workspace/ros2_ws/install/tumbller_hardware_interface/lib/python3.12/site-packages",
+                    "/workspace/ros2_ws/install/tumbller_sim/lib/python3.12/site-packages",
+                    "/workspace/ros2_ws/install/tumbller_data_collection/lib/python3.12/site-packages"
                 ],
                 "mypy-type-checker.path": ["/opt/tumbller_venv/bin/mypy"],
                 "[python]": {
