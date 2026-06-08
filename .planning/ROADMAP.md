@@ -55,6 +55,10 @@ Plans:
 3. All published message headers carry the firmware `timestamp_ms`, not laptop receive time (verifiable by replaying a stream with known timestamps).
 4. The bridge subscribes to `geometry_msgs/TwistStamped` for cmd_vel, and a `nav2_velocity_smoother` with conservative accel/decel limits sits in the cmd_vel chain.
 
+**Plans:** 1 plan
+Plans:
+- [ ] 03-01-PLAN.md — ROS2 pipeline: timestamp rebase, odom twist, TwistStamped, CMD_VELOCITY, cmd_reset_odom, velocity smoother
+
 ---
 
 ### Phase 4: Nav2 & EKF Config
