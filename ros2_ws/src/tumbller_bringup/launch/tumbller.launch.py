@@ -63,10 +63,40 @@ def generate_launch_description():
         output='screen',
     )
 
+    # Velocity smoother: upstream publishers send to /tumbller/cmd_vel_raw (TwistStamped),
+    # smoother outputs smoothed TwistStamped to /tumbller/cmd_vel → serial_bridge.
+    smoother_node = Node(
+        package='nav2_velocity_smoother',
+        executable='velocity_smoother',
+        name='velocity_smoother',
+        parameters=[{
+            'smoothing_frequency': 20.0,
+            'scale_velocities': False,
+            'feedback': 'OPEN_LOOP',
+            'max_velocity': [0.15, 0.0, 0.5],
+            'min_velocity': [-0.15, 0.0, -0.5],
+            'max_accel': [0.5, 0.0, 1.0],
+            'max_decel': [-0.5, 0.0, -1.0],
+            'deadband_velocity': [0.0, 0.0, 0.0],
+            'velocity_timeout': 1.0,
+            # In Kilted, enable_stamped_cmd_vel defaults to true — emit TwistStamped.
+            # Set explicitly to document intent and guard against default changes.
+            'enable_stamped_cmd_vel': True,
+        }],
+        remappings=[
+            # smoother subscribes to its input as 'cmd_vel'; remap to raw topic
+            ('cmd_vel', '/tumbller/cmd_vel_raw'),
+            # smoother publishes smoothed output as 'smoothed_cmd_vel'; remap to bridge input
+            ('smoothed_cmd_vel', '/tumbller/cmd_vel'),
+        ],
+        output='screen',
+    )
+
     return LaunchDescription([
         port_arg,
         baud_arg,
         rsp_node,
         serial_bridge_node,
         foxglove_node,
+        smoother_node,
     ])
