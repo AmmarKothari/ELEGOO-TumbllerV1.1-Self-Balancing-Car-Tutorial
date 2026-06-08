@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_execute
+status: ready_to_plan
 last_updated: 2026-06-07T00:00:00.000Z
 progress:
   total_phases: 7
-  completed_phases: 2
-  total_plans: 2
-  completed_plans: 2
-  percent: 28
-stopped_at: Phase 3 planned (03-01-PLAN.md) — ready to execute
+  completed_phases: 3
+  total_plans: 3
+  completed_plans: 3
+  percent: 43
+stopped_at: Phase 3 complete (03-01) — ready to plan Phase 4
 ---
 
 # Project State
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md
 |---|-------|--------|
 | 1 | Infrastructure & Environment | Complete |
 | 2 | Firmware Restore & Protocol Extension | Complete |
-| 3 | ROS2 Pipeline Code | Pending |
+| 3 | ROS2 Pipeline Code | Complete |
 | 4 | Nav2 & EKF Config | Pending |
 | 5 | Balance Tuning & Bluetooth | Pending |
 | 6 | SLAM Mapping | Pending |
@@ -39,7 +39,7 @@ See: .planning/PROJECT.md
 
 ## Active Work
 
-Phase 3 plan complete (03-01-PLAN.md). 5 tasks: timestamp rebase, odom twist + covariances, CMD_VELOCITY sender (PROTO-02), cmd_reset_odom subscriber (PROTO-03), nav2_velocity_smoother in launch. Task 5 is human-verify (Docker smoother param check). Ready to execute.
+Phase 3 complete (03-01). Firmware timestamp rebase, odom twist + slip-honest covariances, TwistStamped migration, CMD_VELOCITY sender (PROTO-02), cmd_reset_odom subscriber (PROTO-03), nav2_velocity_smoother in launch. 6 pytest tests pass. CHECK 1 (Docker smoother param) human_needed. Ready to plan Phase 4.
 
 ## Decisions
 
@@ -48,6 +48,10 @@ Phase 3 plan complete (03-01-PLAN.md). 5 tasks: timestamp rebase, odom twist + c
 - Fixed all stale 3.13/25.04 occurrences (including ones beyond the plan's explicit enumeration) to satisfy the zero-match success criterion.
 - CMD_VELOCITY (0x05): int16 linear_mm_s + int16 angular_mrad_s; scale constants CMD_VEL_SPEED_SCALE=10 / CMD_VEL_TURN_SCALE=10 with #ifndef guards for Phase 5 hardware tuning.
 - platformio.ini src_filter replaced with build_src_filter = +<*.cpp> to include balance.cpp/sensors.cpp/protocol.cpp (stub-phase leftover excluded them, causing 30+ linker errors).
+- Bridge timestamp: firmware epoch-rebase using _first_timestamp_ms + _epoch_base_ns; all 8 topic headers use firmware-derived stamps.
+- Odom covariances: slip-honest (pose xy=0.1, yaw=0.2; twist vx/wz=0.1); replaces physically-absurd 1e-9/zero defaults.
+- nav2_velocity_smoother: upstream → /tumbller/cmd_vel_raw → smoother → /tumbller/cmd_vel (TwistStamped). CHECK 1 Docker param verify pending.
+- Test: timestamp_delta arithmetic corrected (1_050_000_000 ns delta for 50ms, not 1_050_000_000_000).
 
 ## Notes
 
