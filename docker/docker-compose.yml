@@ -4,26 +4,48 @@ networks:
   ros2_net:
     driver: bridge
 
+x-ros-common: &ros-common
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile.kilted
+  image: tumbller-ros2:kilted
+  network_mode: host
+  environment:
+    - ROS_DOMAIN_ID=42
+    - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+
 services:
-  ros2:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile.kilted
-    image: tumbller-ros2:kilted
-    container_name: tumbller_ros2
-    network_mode: host
-    privileged: true
-    environment:
-      - ROS_DOMAIN_ID=42
-      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+  sim:
+    <<: *ros-common
+    container_name: tumbller_sim
     volumes:
-      - ../ros2_ws:/ros2_ws:rw
       - ~/tumbller_bags:/tumbller_bags:rw
-      - /dev:/dev
-    devices:
-      - /dev/ttyUSB0:/dev/ttyUSB0
     command: >
       bash -c "source /opt/ros/kilted/setup.bash &&
                source /ros2_ws/install/setup.bash &&
-               ros2 launch tumbller_bringup tumbller.launch.py"
+               ros2 launch tumbller_bringup sim.launch.py obstacle_range_m:=${OBSTACLE:-0.0}"
+
+  drive:
+    <<: *ros-common
+    container_name: tumbller_drive
+    stdin_open: true
+    tty: true
+    command: >
+      bash -c "source /opt/ros/kilted/setup.bash &&
+               source /ros2_ws/install/setup.bash &&
+               ros2 run teleop_twist_keyboard teleop_twist_keyboard
+               --ros-args --remap cmd_vel:=/tumbller/cmd_vel_raw -p stamped:=true"
+
+  ros2:
+    <<: *ros-common
+    container_name: tumbller_ros2
+    devices:
+      - ${SERIAL_PORT:-/dev/ttyUSB0}:${SERIAL_PORT:-/dev/ttyUSB0}
+    volumes:
+      - ~/tumbller_bags:/tumbller_bags:rw
+    command: >
+      bash -c "source /opt/ros/kilted/setup.bash &&
+               source /ros2_ws/install/setup.bash &&
+               ros2 launch tumbller_bringup tumbller.launch.py
+               port:=${SERIAL_PORT:-/dev/ttyUSB0} baud_rate:=${BAUD:-115200}"
     restart: unless-stopped
