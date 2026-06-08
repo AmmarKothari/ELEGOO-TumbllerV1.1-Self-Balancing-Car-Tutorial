@@ -14,6 +14,7 @@ from typing import Optional
 import rclpy
 import rclpy.node
 import serial
+from rclpy.time import Time
 import tf2_ros
 from geometry_msgs.msg import (
     Quaternion,
@@ -131,6 +132,13 @@ class SerialBridgeNode(rclpy.node.Node):
         # non-zero when the node connects or reconnects).
         self._enc_left_prev:  Optional[int] = None
         self._enc_right_prev: Optional[int] = None
+
+        # Firmware timestamp epoch rebase (ROS2-04)
+        self._first_timestamp_ms: Optional[int] = None
+        self._epoch_base_ns: int = 0
+
+        # Previous firmware timestamp for odom twist dt computation (ROS2-02)
+        self._prev_timestamp_ms: Optional[int] = None
 
         # ------------------------------------------------------------------
         # Serial port
@@ -257,7 +265,16 @@ class SerialBridgeNode(rclpy.node.Node):
             self.get_logger().error(f"Sensor decode error: {exc}")
             return
 
-        now = self.get_clock().now().to_msg()
+        # Firmware timestamp → wall-clock stamp (ROS2-04)
+        # sd.timestamp_ms is uint32 ms-since-boot, not epoch.
+        # We capture the ROS wall time at the first frame and add the firmware delta.
+        # Using self.get_clock().now() (not time.time()) preserves sim-time compatibility.
+        if self._first_timestamp_ms is None:
+            self._first_timestamp_ms = sd.timestamp_ms
+            self._epoch_base_ns = self.get_clock().now().nanoseconds
+        delta_ns = (sd.timestamp_ms - self._first_timestamp_ms) * 1_000_000
+        stamp_ns = self._epoch_base_ns + delta_ns
+        _stamp_msg = Time(nanoseconds=stamp_ns).to_msg()
 
         # ------------------------------------------------------------------
         # Odometry — guard against phantom delta on first frame
@@ -266,23 +283,43 @@ class SerialBridgeNode(rclpy.node.Node):
             # Seed from incoming counts; skip odometry update this frame
             self._enc_left_prev  = sd.encoder_left_cumulative
             self._enc_right_prev = sd.encoder_right_cumulative
+            _delta_s     = 0.0
+            _delta_theta = 0.0
         else:
-            self._x, self._y, self._theta = self._compute_odometry(
+            (self._x, self._y, self._theta,
+             _delta_s, _delta_theta) = self._compute_odometry(
                 sd.encoder_left_cumulative,
                 sd.encoder_right_cumulative,
             )
             self._enc_left_prev  = sd.encoder_left_cumulative
             self._enc_right_prev = sd.encoder_right_cumulative
 
+        # Odom twist velocity (ROS2-02) — requires dt from firmware timestamps
+        if self._prev_timestamp_ms is not None:
+            _dt = (sd.timestamp_ms - self._prev_timestamp_ms) / 1000.0
+            if _dt > 0.0:
+                _odom_vx = _delta_s    / _dt
+                _odom_wz = _delta_theta / _dt
+            else:
+                _odom_vx = 0.0
+                _odom_wz = 0.0
+        else:
+            _odom_vx = 0.0
+            _odom_wz = 0.0
+        self._prev_timestamp_ms = sd.timestamp_ms
+
         # ------------------------------------------------------------------
         # IMU
         # ------------------------------------------------------------------
         angle_rad = sd.kalman_angle * math.pi / 180.0
         imu = Imu()
-        imu.header.stamp    = now
+        imu.header.stamp    = _stamp_msg
         imu.header.frame_id = self._frame_id_imu
 
-        # Tilt is about the X axis (pitch from vertical)
+        # Tilt is encoded as a rotation about the X axis.
+        # Per REP-103, X-rotation is roll; however, the MPU6050 mounting determines
+        # whether kalman_angle is physically roll or pitch.  Verify axis on hardware
+        # (Phase 5) — do not rely on this orientation for EKF until confirmed.
         imu.orientation.x = math.sin(angle_rad / 2.0)
         imu.orientation.y = 0.0
         imu.orientation.z = 0.0
@@ -317,7 +354,7 @@ class SerialBridgeNode(rclpy.node.Node):
         # Odometry + TF
         # ------------------------------------------------------------------
         odom = Odometry()
-        odom.header.stamp    = now
+        odom.header.stamp    = _stamp_msg
         odom.header.frame_id = "odom"
         odom.child_frame_id  = self._frame_id_base
 
@@ -328,21 +365,33 @@ class SerialBridgeNode(rclpy.node.Node):
         # Yaw quaternion: q = (0, 0, sin(theta/2), cos(theta/2))
         odom.pose.pose.orientation = _yaw_quaternion(self._theta)
 
+        # Slip-honest covariances for 20-CPR encoders on a self-balancing robot (ROS2-02).
+        # x/y: 0.1 m^2 (±0.32 m 1-sigma), yaw: 0.2 rad^2 (±0.45 rad 1-sigma).
+        # z/roll/pitch constrained (robot stays on floor) — 1e-6 keeps EKF numerically stable.
+        # Twist covariance non-zero: vx 0.1 m^2/s^2, wz 0.1 rad^2/s^2.
         odom.pose.covariance = [
-            0.001, 0.0,   0.0,   0.0,   0.0,   0.0,
-            0.0,   0.001, 0.0,   0.0,   0.0,   0.0,
-            0.0,   0.0,   1e-9,  0.0,   0.0,   0.0,
-            0.0,   0.0,   0.0,   1e-9,  0.0,   0.0,
-            0.0,   0.0,   0.0,   0.0,   1e-9,  0.0,
-            0.0,   0.0,   0.0,   0.0,   0.0,   0.005,
+            0.1,  0.0,  0.0,  0.0,  0.0,  0.0,
+            0.0,  0.1,  0.0,  0.0,  0.0,  0.0,
+            0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,
+            0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,
+            0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,
+            0.0,  0.0,  0.0,  0.0,  0.0,  0.2,
         ]
-
-        # Twist (linear.x and angular.z) left as zero — not tracked here
+        odom.twist.twist.linear.x  = _odom_vx
+        odom.twist.twist.angular.z = _odom_wz
+        odom.twist.covariance = [
+            0.1,  0.0,  0.0,  0.0,  0.0,  0.0,
+            0.0,  1e-6, 0.0,  0.0,  0.0,  0.0,
+            0.0,  0.0,  1e-6, 0.0,  0.0,  0.0,
+            0.0,  0.0,  0.0,  1e-6, 0.0,  0.0,
+            0.0,  0.0,  0.0,  0.0,  1e-6, 0.0,
+            0.0,  0.0,  0.0,  0.0,  0.0,  0.1,
+        ]
         self._pub_odom.publish(odom)
 
         # TF: odom → base_link
         tf_msg = TransformStamped()
-        tf_msg.header.stamp    = now
+        tf_msg.header.stamp    = _stamp_msg
         tf_msg.header.frame_id = "odom"
         tf_msg.child_frame_id  = self._frame_id_base
         tf_msg.transform.translation.x = self._x
@@ -355,7 +404,7 @@ class SerialBridgeNode(rclpy.node.Node):
         # LaserScan (single-point from ultrasonic)
         # ------------------------------------------------------------------
         scan = LaserScan()
-        scan.header.stamp    = now
+        scan.header.stamp    = _stamp_msg
         scan.header.frame_id = self._frame_id_scan
         scan.angle_min       = 0.0
         scan.angle_max       = 0.0
@@ -376,7 +425,7 @@ class SerialBridgeNode(rclpy.node.Node):
         # Battery state
         # ------------------------------------------------------------------
         battery = BatteryState()
-        battery.header.stamp    = now
+        battery.header.stamp    = _stamp_msg
         battery.header.frame_id = ""
         battery.voltage          = sd.battery_voltage
         battery.present          = True
@@ -394,7 +443,7 @@ class SerialBridgeNode(rclpy.node.Node):
         # IR obstacles
         # ------------------------------------------------------------------
         ir = IrObstacles()
-        ir.header.stamp     = now
+        ir.header.stamp     = _stamp_msg
         ir.header.frame_id  = self._frame_id_base
         ir.left_obstacle    = sd.left_ir_obstacle
         ir.right_obstacle   = sd.right_ir_obstacle
@@ -404,7 +453,7 @@ class SerialBridgeNode(rclpy.node.Node):
         # Robot state
         # ------------------------------------------------------------------
         robot_state = RobotState()
-        robot_state.header.stamp    = now
+        robot_state.header.stamp    = _stamp_msg
         robot_state.header.frame_id = self._frame_id_base
         robot_state.motion_mode     = sd.motion_mode
         robot_state.function_mode   = sd.function_mode
@@ -417,7 +466,7 @@ class SerialBridgeNode(rclpy.node.Node):
         # Raw sensor frame (pass-through)
         # ------------------------------------------------------------------
         raw_frame = SensorFrame()
-        raw_frame.header.stamp             = now
+        raw_frame.header.stamp             = _stamp_msg
         raw_frame.header.frame_id          = self._frame_id_base
         raw_frame.firmware_timestamp_ms    = sd.timestamp_ms
         raw_frame.ax                       = sd.ax
@@ -457,14 +506,14 @@ class SerialBridgeNode(rclpy.node.Node):
         self,
         enc_left_new:  int,
         enc_right_new: int,
-    ) -> tuple[float, float, float]:
+    ) -> tuple[float, float, float, float, float]:
         """Update dead-reckoning (x, y, theta) from new cumulative encoder counts.
 
         Uses midpoint integration:
           delta_s     = mean wheel arc length
           delta_theta = differential arc / wheelbase
           x, y updated along direction mid_theta = theta + delta_theta/2
-        Returns updated (x, y, theta) without mutating instance state.
+        Returns updated (x, y, theta, delta_s, delta_theta) without mutating instance state.
         """
         delta_left  = (enc_left_new  - self._enc_left_prev)  * self._meters_per_count
         delta_right = (enc_right_new - self._enc_right_prev) * self._meters_per_count
@@ -477,7 +526,7 @@ class SerialBridgeNode(rclpy.node.Node):
         theta = self._theta + delta_theta
         theta = math.atan2(math.sin(theta), math.cos(theta))  # wrap to (-π, π]
 
-        return x, y, theta
+        return x, y, theta, delta_s, delta_theta
 
     # -----------------------------------------------------------------------
     # cmd_vel subscription callback
