@@ -40,7 +40,7 @@
 
 **Plans:** 1 plan
 Plans:
-- [ ] 02-01-PLAN.md — Restore main.cpp from main.cpp.full and add CMD_VELOCITY protocol message
+- [P] 02-01-PLAN.md — Restore main.cpp from main.cpp.full and add CMD_VELOCITY protocol message
 
 ---
 
