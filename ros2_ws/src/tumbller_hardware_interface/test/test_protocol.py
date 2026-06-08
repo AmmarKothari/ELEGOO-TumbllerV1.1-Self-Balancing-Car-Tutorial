@@ -2,6 +2,7 @@
 
 All tests are pure Python — no ROS2 runtime required.
 """
+
 from __future__ import annotations
 
 import math
@@ -51,7 +52,7 @@ def test_encode_cmd_reset_odom() -> None:
 
 def test_cobs_roundtrip() -> None:
     """build_frame + cobs_decode round-trip recovers the raw pre-COBS bytes."""
-    payload = b"\xAB\xCD"
+    payload = b"\xab\xcd"
     wire = build_frame(0x01, payload)
     # wire ends with 0x00 delimiter; cobs_decode excludes the delimiter
     decoded = cobs_decode(wire[:-1])
@@ -74,24 +75,26 @@ def test_timestamp_delta() -> None:
     delta_ns = (150 - 100) ms * 1_000_000 = 50_000_000 ns
     stamp_ns = 1_000_000_000_000 + 50_000_000 = 1_000_050_000_000 ns
     """
-    epoch_base_ns = 1_000_000_000_000   # epoch anchor in nanoseconds
-    first_timestamp_ms = 100            # 100 ms since firmware boot
-    subsequent_timestamp_ms = 150       # 150 ms since firmware boot
+    epoch_base_ns = 1_000_000_000_000  # epoch anchor in nanoseconds
+    first_timestamp_ms = 100  # 100 ms since firmware boot
+    subsequent_timestamp_ms = 150  # 150 ms since firmware boot
 
     delta_ns = (subsequent_timestamp_ms - first_timestamp_ms) * 1_000_000
     stamp_ns = epoch_base_ns + delta_ns
 
     assert delta_ns == 50_000_000, f"Expected 50_000_000 ns delta, got {delta_ns}"
-    assert stamp_ns == 1_000_050_000_000, f"Expected 1_000_050_000_000 ns, got {stamp_ns}"
+    assert stamp_ns == 1_000_050_000_000, (
+        f"Expected 1_000_050_000_000 ns, got {stamp_ns}"
+    )
 
 
 def test_odom_twist_velocity() -> None:
     """Odom twist velocity derived from delta_s, delta_theta, and dt."""
-    delta_s     = 0.05   # metres
-    delta_theta = 0.1    # radians
-    dt          = 0.05   # seconds (50 ms)
+    delta_s = 0.05  # metres
+    delta_theta = 0.1  # radians
+    dt = 0.05  # seconds (50 ms)
 
-    vx = delta_s     / dt
+    vx = delta_s / dt
     wz = delta_theta / dt
 
     assert math.isclose(vx, 1.0, rel_tol=1e-9), f"Expected vx=1.0, got {vx}"

@@ -523,6 +523,9 @@ class SerialBridgeNode(rclpy.node.Node):
           x, y updated along direction mid_theta = theta + delta_theta/2
         Returns updated (x, y, theta, delta_s, delta_theta) without mutating instance state.
         """
+        # Caller guarantees prevs are seeded before calling (seeding guard in _handle_sensor_data)
+        assert self._enc_left_prev is not None
+        assert self._enc_right_prev is not None
         delta_left  = (enc_left_new  - self._enc_left_prev)  * self._meters_per_count
         delta_right = (enc_right_new - self._enc_right_prev) * self._meters_per_count
         delta_s     = (delta_right + delta_left) / 2.0
