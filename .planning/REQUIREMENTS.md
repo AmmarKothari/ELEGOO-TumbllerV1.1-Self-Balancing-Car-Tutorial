@@ -104,40 +104,38 @@ Requirements are grouped by hardware dependency so work can proceed without the 
 
 ## Traceability
 
-Populated during roadmap creation.
-
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| INFRA-01 | — | Pending |
-| INFRA-02 | — | Pending |
-| BALANCE-01 | — | Pending |
-| PROTO-01 | — | Pending |
-| ROS2-01 | — | Pending |
-| ROS2-02 | — | Pending |
-| ROS2-03 | — | Pending |
-| ROS2-04 | — | Pending |
-| PROTO-02 | — | Pending |
-| PROTO-03 | — | Pending |
-| EKF-01 | — | Pending |
-| NAV2-01 | — | Pending |
-| SLAM-03 | — | Pending |
-| SLAM-04 | — | Pending |
-| BALANCE-02 | — | Pending |
-| BALANCE-03 | — | Pending |
-| BT-01 | — | Pending |
-| BT-02 | — | Pending |
-| BT-03 | — | Pending |
-| BT-04 | — | Pending |
-| SLAM-01 | — | Pending |
-| SLAM-02 | — | Pending |
-| NAV2-02 | — | Pending |
-| NAV2-03 | — | Pending |
+| INFRA-01 | Phase 1 | Pending |
+| INFRA-02 | Phase 1 | Pending |
+| BALANCE-01 | Phase 2 | Pending |
+| PROTO-01 | Phase 2 | Pending |
+| ROS2-01 | Phase 3 | Pending |
+| ROS2-02 | Phase 3 | Pending |
+| ROS2-03 | Phase 3 | Pending |
+| ROS2-04 | Phase 3 | Pending |
+| PROTO-02 | Phase 3 | Pending |
+| PROTO-03 | Phase 3 | Pending |
+| EKF-01 | Phase 4 | Pending |
+| NAV2-01 | Phase 4 | Pending |
+| SLAM-03 | Phase 4 | Pending |
+| SLAM-04 | Phase 4 | Pending |
+| BALANCE-02 | Phase 5 | Pending |
+| BALANCE-03 | Phase 5 | Pending |
+| BT-01 | Phase 5 | Pending |
+| BT-02 | Phase 5 | Pending |
+| BT-03 | Phase 5 | Pending |
+| BT-04 | Phase 5 | Pending |
+| SLAM-01 | Phase 6 | Pending |
+| SLAM-02 | Phase 6 | Pending |
+| NAV2-02 | Phase 7 | Pending |
+| NAV2-03 | Phase 7 | Pending |
 
 **Coverage:**
 - v1 requirements: 24 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 24 ⚠️
+- Mapped to phases: 24 ✓
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-06-07*
-*Last updated: 2026-06-07 — reordered by hardware dependency*
+*Last updated: 2026-06-07 — phase assignments populated during roadmap creation*
