@@ -23,8 +23,8 @@ Requirements are grouped by hardware dependency so work can proceed without the 
 
 ### 1. Infrastructure _(no hardware required)_
 
-- [ ] **INFRA-01**: Project environment locked to Ubuntu 24.04 — reconcile PROJECT.md/CLAUDE.md/Docker references to 25.04
-- [ ] **INFRA-02**: Docker image and devcontainer updated to Ubuntu 24.04 with Nav2, slam_toolbox, robot_localization, and twist_mux packages
+- [x] **INFRA-01**: Project environment locked to Ubuntu 24.04 — reconcile PROJECT.md/CLAUDE.md/Docker references to 25.04
+- [x] **INFRA-02**: Docker image and devcontainer updated to Ubuntu 24.04 with Nav2, slam_toolbox, robot_localization, and twist_mux packages
 
 ### 2. Firmware Code _(write without hardware; flash + verify needs robot)_
 
@@ -106,8 +106,8 @@ Requirements are grouped by hardware dependency so work can proceed without the 
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| INFRA-01 | Phase 1 | Pending |
-| INFRA-02 | Phase 1 | Pending |
+| INFRA-01 | Phase 1 | Complete |
+| INFRA-02 | Phase 1 | Complete |
 | BALANCE-01 | Phase 2 | Pending |
 | PROTO-01 | Phase 2 | Pending |
 | ROS2-01 | Phase 3 | Pending |

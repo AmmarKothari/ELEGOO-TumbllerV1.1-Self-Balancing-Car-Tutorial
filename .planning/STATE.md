@@ -3,32 +3,32 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: unknown
-last_updated: "2026-06-08T05:18:52.716Z"
+last_updated: "2026-06-08T05:25:13.403Z"
 progress:
   total_phases: 7
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 1
-  completed_plans: 0
-  percent: 0
+  completed_plans: 1
+  percent: 14
 ---
 
 # Project State
 
 **Project:** Tumbller Indoor Mapping Robot Platform
-**Phase:** Not started
-**Last updated:** 2026-06-07
+**Phase:** Phase 1 complete — ready for Phase 2 (Firmware Restore & Protocol Extension)
+**Last updated:** 2026-06-08
 
 ## Project Reference
 
 See: .planning/PROJECT.md
 **Core value:** A self-balancing robot that maps its environment in real-time over Bluetooth and autonomously navigates to goal poses — the full robotics stack from raw firmware to autonomous navigation, on $30 hardware.
-**Current focus:** Phase 1
+**Current focus:** Phase 2 — Firmware Restore & Protocol Extension
 
 ## Phase Status
 
 | # | Phase | Status |
 |---|-------|--------|
-| 1 | Infrastructure & Environment | Pending |
+| 1 | Infrastructure & Environment | Complete |
 | 2 | Firmware Restore & Protocol Extension | Pending |
 | 3 | ROS2 Pipeline Code | Pending |
 | 4 | Nav2 & EKF Config | Pending |
@@ -38,13 +38,19 @@ See: .planning/PROJECT.md
 
 ## Active Work
 
-None — project initialized, ready to start Phase 1.
+None — Phase 1 (01-01) complete. Environment reconciled to Ubuntu 24.04 / Python 3.12; Nav2/EKF packages added to both Dockerfiles. Ready to start Phase 2.
+
+## Decisions
+
+- Reconciled entire repo to Ubuntu 24.04 / Python 3.12 (matches ROS2 Kilted apt binaries); removed deadsnakes PPA from devcontainer.
+- Kept production Dockerfile base as `ubuntu:24.04` rather than switching to `ros:kilted-ros-base` (preserve existing structure).
+- Fixed all stale 3.13/25.04 occurrences (including ones beyond the plan's explicit enumeration) to satisfy the zero-match success criterion.
 
 ## Notes
 
 - Hardware-independent → hardware-dependent ordering is intentional. Phases 1–4 require no physical robot; Phases 5–7 require the robot + HC-05.
 - Balance stabilization is a research-flagged GATE for hardware work: SLAM (Phase 6) and Nav2 (Phase 7) cannot proceed until Phase 5 produces stable balance.
 - BALANCE-01 (Phase 2) is firmware code restoration only — "robot balances stably" is BALANCE-02 in Phase 5. Do not conflate.
-- OS reconciliation: Kilted apt binaries target Ubuntu 24.04 / Python 3.12; PROJECT.md/CLAUDE.md still reference 25.04 (resolved in Phase 1).
+- OS reconciliation: Kilted apt binaries target Ubuntu 24.04 / Python 3.12 — RESOLVED in Phase 1 (01-01) across all config and docs.
 - Open research gaps to revisit per-phase: Nav2 localization source (slam_toolbox localization mode vs static map→odom), `ros-kilted-robot-localization` binary availability, twist_mux TwistStamped support, `gz` yaw-rate wiring, empirical tip threshold.
 - Navigation accuracy is bounded dead-reckoning by construction (single beam, no scan correction). Keep goals short-range; do not promise map-relative accuracy.
