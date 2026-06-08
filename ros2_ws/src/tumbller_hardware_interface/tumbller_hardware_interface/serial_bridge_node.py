@@ -19,7 +19,7 @@ import tf2_ros
 from geometry_msgs.msg import (
     Quaternion,
     TransformStamped,
-    Twist,
+    TwistStamped,
 )
 from nav_msgs.msg import Odometry
 from rclpy.qos import (
@@ -28,14 +28,15 @@ from rclpy.qos import (
     ReliabilityPolicy,
 )
 from sensor_msgs.msg import BatteryState, Imu, LaserScan
-from std_msgs.msg import Float32
+from std_msgs.msg import Empty, Float32
 
 from tumbller_hardware_interface.protocol import (
     MSG_HEARTBEAT,
     MSG_SENSOR_DATA,
     cobs_decode,
     decode_sensor_data,
-    encode_cmd_motion,
+    encode_cmd_reset_odom,
+    encode_cmd_velocity,
     parse_frame,
 )
 
@@ -187,10 +188,17 @@ class SerialBridgeNode(rclpy.node.Node):
         # Subscriptions
         # ------------------------------------------------------------------
         self.create_subscription(
-            Twist,
+            TwistStamped,
             "/tumbller/cmd_vel",
             self._cmd_vel_callback,
             _BEST_EFFORT_10,
+        )
+
+        self.create_subscription(
+            Empty,
+            "/tumbller/cmd_reset_odom",
+            self._cmd_reset_odom_callback,
+            _RELIABLE_5,
         )
 
         # ------------------------------------------------------------------
@@ -532,32 +540,36 @@ class SerialBridgeNode(rclpy.node.Node):
     # cmd_vel subscription callback
     # -----------------------------------------------------------------------
 
-    def _cmd_vel_callback(self, msg: Twist) -> None:
-        """Map a Twist message to a CMD_MOTION firmware command.
-
-        Priority (translation dominates):
-          1. |linear.x| > SPEED_THRESHOLD  → FORWARD (positive) or BACKWARD
-          2. |angular.z| > TURN_THRESHOLD  → TURNLEFT (positive z) or TURNRIGHT
-          3. else                           → STANDBY
-        function_mode = BLUETOOTH when moving, IDLE when stopped.
-        """
-        linear_x  = msg.linear.x
-        angular_z = msg.angular.z
-
-        if abs(linear_x) > SPEED_THRESHOLD:
-            motion = MOTION_FORWARD if linear_x > 0.0 else MOTION_BACKWARD
-            func   = FUNCTION_BLUETOOTH
-        elif abs(angular_z) > TURN_THRESHOLD:
-            # Positive angular.z = counter-clockwise = turn left
-            motion = MOTION_TURNLEFT if angular_z > 0.0 else MOTION_TURNRIGHT
-            func   = FUNCTION_BLUETOOTH
-        else:
-            motion = MOTION_STANDBY
-            func   = FUNCTION_IDLE
-
-        wire = encode_cmd_motion(motion, func)
+    def _cmd_vel_callback(self, msg: TwistStamped) -> None:
+        """Convert TwistStamped to CMD_VELOCITY (0x05) and send over serial (PROTO-02)."""
+        linear_x  = msg.twist.linear.x
+        angular_z = msg.twist.angular.z
+        # Clamp to int16 wire range before packing — silent clamp
+        linear_mm_s    = max(-32768, min(32767, int(linear_x  * 1000)))
+        angular_mrad_s = max(-32768, min(32767, int(angular_z * 1000)))
+        wire = encode_cmd_velocity(linear_mm_s, angular_mrad_s)
         with self._serial_lock:
             self._serial.write(wire)
+
+    def _cmd_reset_odom_callback(self, msg: Empty) -> None:
+        """Send CMD_RESET_ODOM to firmware and reset local odometry state (PROTO-03).
+
+        Resetting local state ensures the next SENSOR_DATA frame re-seeds encoder
+        prevs via the existing seeding guard, preventing phantom odometry deltas.
+        Also resets timestamp epoch so the next frame re-bases the clock origin.
+        """
+        wire = encode_cmd_reset_odom()
+        with self._serial_lock:
+            self._serial.write(wire)
+        # Reset local odometry and timestamp state
+        self._x = 0.0
+        self._y = 0.0
+        self._theta = 0.0
+        self._enc_left_prev   = None
+        self._enc_right_prev  = None
+        self._prev_timestamp_ms  = None
+        self._first_timestamp_ms = None
+        # _epoch_base_ns will be re-seeded on the next SENSOR_DATA frame
 
     # -----------------------------------------------------------------------
     # Cleanup
