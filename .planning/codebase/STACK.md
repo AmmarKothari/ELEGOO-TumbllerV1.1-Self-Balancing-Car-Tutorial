@@ -42,16 +42,16 @@ This project is a dual-layer system: an AVR microcontroller running Arduino-fram
 
 ## ROS2 / Host Layer
 
-**Language:** Python 3.13 (ROS2 packages), CMake (ament_cmake packages)
+**Language:** Python 3.12 (ROS2 packages), CMake (ament_cmake packages)
 
 **ROS2 Distro:** Kilted Kaiju
 
-**OS Target:** Ubuntu 24.04 (Noble) for Docker; Ubuntu 25.04 described in CLAUDE.md
+**OS Target:** Ubuntu 24.04 (Noble) — Docker, devcontainer, CI, and CLAUDE.md all aligned
 
 **Build System:** colcon (`colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release`)
 
 **Python Runtime:**
-- Python 3.13 in CI (`actions/setup-python@v5`)
+- Python 3.12 in CI (`actions/setup-python@v5`)
 - Python 3.12 in Docker container (`python3.12-venv`, `/opt/tumbller_venv`)
 - Virtual environment at `/opt/tumbller_venv` (Docker), `--system-site-packages` for ROS2 bindings
 
@@ -105,7 +105,7 @@ This project is a dual-layer system: an AVR microcontroller running Arduino-fram
 **Workflow:** `.github/workflows/ci.yml` — runs on push/PR to `main` and `dev`
 
 **Jobs:**
-- `lint`: Python 3.13, runs `ruff check`, `ruff format --check`, `mypy` on `tumbller_hardware_interface` and `tumbller_data_collection`
+- `lint`: Python 3.12, runs `ruff check`, `ruff format --check`, `mypy` on `tumbller_hardware_interface` and `tumbller_data_collection`
 - `build-and-test`: colcon build of `tumbller_msgs`; full workspace build skipped if ROS2 Kilted not available in runner
 
 **Linting/Formatting Config:**

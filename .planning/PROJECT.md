@@ -57,14 +57,14 @@ A self-balancing robot that maps its environment in real-time over Bluetooth and
 
 **Known limitations:** Single-beam ultrasonic severely limits SLAM quality — slam_toolbox configured with `use_scan_matching: false` and `do_loop_closing: false`. Map quality depends heavily on encoder odometry accuracy. Wheel diameter 65mm, wheelbase 112mm, 20 CPR — odometry degrades with wheel slip on the self-balancing platform.
 
-**ROS2 environment:** Kilted Kaiju on Ubuntu 25.04, Python 3.13, colcon build.
+**ROS2 environment:** Kilted Kaiju on Ubuntu 24.04, Python 3.12, colcon build.
 
 **Existing uncommitted work:** Several modified files across firmware and ROS2 (main.cpp, sensors.cpp, sim_bridge_node.py, Dockerfile, docker-compose.yml, Makefile, platformio.ini) indicate active in-progress development.
 
 ## Constraints
 
 - **Hardware**: ATmega328P — no Nav2 on robot; all planning/SLAM/Nav2 runs on laptop
-- **Platform**: ROS2 Kilted (Ubuntu 25.04) — no backporting or distro changes
+- **Platform**: ROS2 Kilted (Ubuntu 24.04) — no backporting or distro changes
 - **Sensors**: No new hardware in v1 — squeeze maximum from MPU6050, HC-SR04, encoders
 - **Protocol**: 115200 baud UART — 20 Hz sensor data budget is tight over BT
 - **Balance**: Self-balancing constraint limits max speed and wheel slip behavior

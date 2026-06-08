@@ -112,7 +112,7 @@ Fall detection window: ±22° (`BALANCE_ANGLE_MIN`/`BALANCE_ANGLE_MAX`).
 
 ## ROS2 Workspace (`ros2_ws/`)
 
-**Distro:** Kilted Kaiju (Ubuntu 25.04, Python 3.13)
+**Distro:** Kilted Kaiju (Ubuntu 24.04, Python 3.12)
 
 ```bash
 cd ros2_ws
@@ -218,7 +218,7 @@ ELEGOO Tumbller V1.1 transformed from a toy self-balancing car into a hands-on R
 ### Constraints
 
 - **Hardware**: ATmega328P — no Nav2 on robot; all planning/SLAM/Nav2 runs on laptop
-- **Platform**: ROS2 Kilted (Ubuntu 25.04) — no backporting or distro changes
+- **Platform**: ROS2 Kilted (Ubuntu 24.04) — no backporting or distro changes
 - **Sensors**: No new hardware in v1 — squeeze maximum from MPU6050, HC-SR04, encoders
 - **Protocol**: 115200 baud UART — 20 Hz sensor data budget is tight over BT
 - **Balance**: Self-balancing constraint limits max speed and wheel slip behavior
@@ -247,7 +247,7 @@ ELEGOO Tumbller V1.1 transformed from a toy self-balancing car into a hands-on R
 - `MsTimer2` — hardware Timer2 interrupt library for 5 ms ISR cadence
 - `PinChangeInt` — pin-change interrupt library for encoder edges
 ## ROS2 / Host Layer
-- Python 3.13 in CI (`actions/setup-python@v5`)
+- Python 3.12 in CI (`actions/setup-python@v5`)
 - Python 3.12 in Docker container (`python3.12-venv`, `/opt/tumbller_venv`)
 - Virtual environment at `/opt/tumbller_venv` (Docker), `--system-site-packages` for ROS2 bindings
 - `pyserial` — UART communication with firmware
@@ -277,7 +277,7 @@ ELEGOO Tumbller V1.1 transformed from a toy self-balancing car into a hands-on R
 - Config: `.devcontainer/devcontainer.json`
 - Setup script: `.devcontainer/setup.sh`
 ## CI/CD
-- `lint`: Python 3.13, runs `ruff check`, `ruff format --check`, `mypy` on `tumbller_hardware_interface` and `tumbller_data_collection`
+- `lint`: Python 3.12, runs `ruff check`, `ruff format --check`, `mypy` on `tumbller_hardware_interface` and `tumbller_data_collection`
 - `build-and-test`: colcon build of `tumbller_msgs`; full workspace build skipped if ROS2 Kilted not available in runner
 - `ruff` — formatter and linter (config expected at project root or pyproject.toml)
 - `mypy` with `--ignore-missing-imports`

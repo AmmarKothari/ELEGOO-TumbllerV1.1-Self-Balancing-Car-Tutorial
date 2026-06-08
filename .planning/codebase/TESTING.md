@@ -40,7 +40,7 @@ cd firmware && pio run -e nano328old
 
 **Jobs:**
 
-### `lint` (ubuntu-24.04, Python 3.13)
+### `lint` (ubuntu-24.04, Python 3.12)
 1. `pip install ruff mypy types-pyserial`
 2. `ruff check ros2_ws/src/` — style and correctness
 3. `ruff format --check ros2_ws/src/` — formatting
@@ -48,7 +48,7 @@ cd firmware && pio run -e nano328old
 
 **Scope of mypy:** Only `tumbller_hardware_interface` and `tumbller_data_collection` are type-checked. `tumbller_sim`, `tumbller_bringup`, and `tumbller_slam` are excluded.
 
-### `build-and-test` (ubuntu-24.04, Python 3.13)
+### `build-and-test` (ubuntu-24.04, Python 3.12)
 1. Checks for `/opt/ros/kilted/setup.bash`
 2. If ROS2 Kilted is present: `colcon build --packages-select tumbller_msgs`
 3. If absent (the normal CI case): prints "Skipping colcon build" and exits 0
