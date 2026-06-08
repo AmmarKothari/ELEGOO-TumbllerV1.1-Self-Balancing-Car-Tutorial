@@ -105,6 +105,11 @@ class SerialBridgeNode(rclpy.node.Node):
         self.declare_parameter("wheel_diameter_m", _DEFAULT_WHEEL_DIAMETER_M)
         self.declare_parameter("wheelbase_m",      _DEFAULT_WHEELBASE_M)
         self.declare_parameter("encoder_cpr",      _DEFAULT_ENCODER_CPR)
+        # EKF-01: allow launch files to suppress the bridge TF broadcast when
+        # robot_localization EKF owns the odom→base_link edge.
+        # Default True preserves backwards compatibility for tumbller.launch.py and slam.launch.py.
+        self.declare_parameter("publish_tf", True)
+        self._publish_tf_enabled: bool = self.get_parameter("publish_tf").value
 
         port         = self.get_parameter("port").value
         baud_rate    = self.get_parameter("baud_rate").value
@@ -401,7 +406,8 @@ class SerialBridgeNode(rclpy.node.Node):
         tf_msg.transform.translation.y = self._y
         tf_msg.transform.translation.z = 0.0
         tf_msg.transform.rotation = _yaw_quaternion(self._theta)
-        self._tf_broadcaster.sendTransform(tf_msg)
+        if self._publish_tf_enabled:
+            self._tf_broadcaster.sendTransform(tf_msg)
 
         # ------------------------------------------------------------------
         # LaserScan (single-point from ultrasonic)

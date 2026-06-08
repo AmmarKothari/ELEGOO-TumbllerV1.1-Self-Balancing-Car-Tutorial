@@ -16,17 +16,18 @@ import rclpy
 import rclpy.node
 import tf2_ros
 from geometry_msgs.msg import (
+    PoseStamped,
     Quaternion,
     TransformStamped,
     Twist,
 )
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import Odometry, Path
 from rclpy.qos import (
     HistoryPolicy,
     QoSProfile,
     ReliabilityPolicy,
 )
-from sensor_msgs.msg import BatteryState, Imu, LaserScan
+from sensor_msgs.msg import BatteryState, Imu, JointState, LaserScan
 from std_msgs.msg import Float32
 
 from tumbller_msgs.msg import IrObstacles, RobotState, SensorFrame
@@ -87,6 +88,27 @@ def _yaw_quaternion(theta: float) -> Quaternion:
     return q
 
 
+def _yaw_pitch_quaternion(yaw: float, pitch: float) -> Quaternion:
+    """Return a Quaternion for yaw (Z-axis) composed with pitch (Y-axis).
+
+    Rotation order: pitch first, then yaw — matches a self-balancing robot
+    that leans forward/back relative to its heading.
+    """
+    cy = math.cos(yaw / 2.0)
+    sy = math.sin(yaw / 2.0)
+    cp = math.cos(pitch / 2.0)
+    sp = math.sin(pitch / 2.0)
+    q = Quaternion()
+    q.w =  cy * cp
+    q.x = -sy * sp
+    q.y =  cy * sp
+    q.z =  sy * cp
+    return q
+
+
+_PATH_MAX_POSES = 500
+
+
 def _clamp(value: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, value))
 
@@ -114,6 +136,10 @@ class SimBridgeNode(rclpy.node.Node):
         self.declare_parameter("imu_noise_sigma",    0.01)
         self.declare_parameter("obstacle_range_m",   0.0)
         self.declare_parameter("cmd_vel_timeout_s",  0.5)
+        # EKF-01: suppress odom→base_link TF broadcast when EKF node owns the edge.
+        # Default True preserves backwards compatibility for sim.launch.py and standalone use.
+        self.declare_parameter("publish_tf", True)
+        self._publish_tf_enabled: bool = self.get_parameter("publish_tf").value
 
         self._frame_id_imu  = self.get_parameter("frame_id_imu").value
         self._frame_id_base = self.get_parameter("frame_id_base").value
@@ -123,6 +149,7 @@ class SimBridgeNode(rclpy.node.Node):
         self._wheelbase_m      = self.get_parameter("wheelbase_m").value
         encoder_cpr            = self.get_parameter("encoder_cpr").value
         self._meters_per_count = math.pi * wheel_diameter / encoder_cpr
+        self._wheel_radius_m   = wheel_diameter / 2.0
 
         publish_rate_hz        = self.get_parameter("publish_rate_hz").value
         self._imu_noise_sigma  = self.get_parameter("imu_noise_sigma").value
@@ -139,6 +166,13 @@ class SimBridgeNode(rclpy.node.Node):
         # Accumulated encoder counts (integers, matching firmware)
         self._enc_left:  int = 0
         self._enc_right: int = 0
+
+        # Wheel angles (radians) for JointState
+        self._left_wheel_angle:  float = 0.0
+        self._right_wheel_angle: float = 0.0
+
+        # Odometry trail for Path topic
+        self._path_poses: list = []
 
         # Previous vx for finite-difference acceleration (IMU ax)
         self._prev_vx = 0.0
@@ -183,6 +217,12 @@ class SimBridgeNode(rclpy.node.Node):
 
         self._pub_raw = self.create_publisher(
             SensorFrame, "/tumbller/raw_sensor_frame", _BEST_EFFORT_10)
+
+        self._pub_joint_states = self.create_publisher(
+            JointState, "/joint_states", _RELIABLE_5)
+
+        self._pub_path = self.create_publisher(
+            Path, "/tumbller/path", _RELIABLE_5)
 
         # ------------------------------------------------------------------
         # TF broadcaster
@@ -295,13 +335,15 @@ class SimBridgeNode(rclpy.node.Node):
         # ------------------------------------------------------------------
         self._publish_imu(now, vx_dot, wz, balance_angle)
         self._publish_odom(now, vx, wz)
-        self._publish_tf(now)
+        self._publish_tf(now, balance_angle)
         self._publish_scan(now)
         self._publish_battery(now)
         self._publish_balance_angle(balance_angle)
         self._publish_ir(now)
         self._publish_robot_state(now, balance_angle, motion_mode, function_mode)
         self._publish_raw_frame(now, vx, wz, balance_angle, motion_mode, function_mode)
+        self._publish_joint_states(now, v_left, v_right, dt)
+        self._publish_path(now)
 
     # -----------------------------------------------------------------------
     # Per-topic publish helpers
@@ -386,8 +428,9 @@ class SimBridgeNode(rclpy.node.Node):
 
         self._pub_odom.publish(odom)
 
-    def _publish_tf(self, now) -> None:
-        """Broadcast odom → base_link transform."""
+    def _publish_tf(self, now, balance_angle: float) -> None:
+        """Broadcast odom → base_link transform with yaw and body-tilt pitch."""
+        pitch_rad = balance_angle * math.pi / 180.0
         tf_msg = TransformStamped()
         tf_msg.header.stamp    = now
         tf_msg.header.frame_id = "odom"
@@ -395,8 +438,46 @@ class SimBridgeNode(rclpy.node.Node):
         tf_msg.transform.translation.x = self._x
         tf_msg.transform.translation.y = self._y
         tf_msg.transform.translation.z = 0.0
-        tf_msg.transform.rotation = _yaw_quaternion(self._theta)
-        self._tf_broadcaster.sendTransform(tf_msg)
+        tf_msg.transform.rotation = _yaw_pitch_quaternion(self._theta, pitch_rad)
+        if self._publish_tf_enabled:
+            self._tf_broadcaster.sendTransform(tf_msg)
+
+    def _publish_joint_states(
+        self, now, v_left: float, v_right: float, dt: float
+    ) -> None:
+        """Publish sensor_msgs/JointState so wheels visually rotate in Foxglove."""
+        self._left_wheel_angle  += v_left  * dt / self._wheel_radius_m
+        self._right_wheel_angle += v_right * dt / self._wheel_radius_m
+
+        js = JointState()
+        js.header.stamp = now
+        js.name     = ["left_wheel_joint", "right_wheel_joint"]
+        js.position = [self._left_wheel_angle, self._right_wheel_angle]
+        js.velocity = [
+            v_left  / self._wheel_radius_m,
+            v_right / self._wheel_radius_m,
+        ]
+        js.effort = []
+        self._pub_joint_states.publish(js)
+
+    def _publish_path(self, now) -> None:
+        """Append current pose to nav_msgs/Path so Foxglove draws an odometry trail."""
+        ps = PoseStamped()
+        ps.header.stamp    = now
+        ps.header.frame_id = "odom"
+        ps.pose.position.x = self._x
+        ps.pose.position.y = self._y
+        ps.pose.position.z = 0.0
+        ps.pose.orientation = _yaw_quaternion(self._theta)
+        self._path_poses.append(ps)
+        if len(self._path_poses) > _PATH_MAX_POSES:
+            self._path_poses = self._path_poses[-_PATH_MAX_POSES:]
+
+        path = Path()
+        path.header.stamp    = now
+        path.header.frame_id = "odom"
+        path.poses = self._path_poses
+        self._pub_path.publish(path)
 
     def _publish_scan(self, now) -> None:
         """Publish sensor_msgs/LaserScan (single-beam ultrasonic)."""
