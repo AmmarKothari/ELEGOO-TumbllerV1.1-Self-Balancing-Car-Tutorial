@@ -16,7 +16,7 @@ decisions:
   - "test_timestamp_delta corrected: plan spec contained arithmetic error (1_000_000_000_000 + 50_000_000 = 1_000_050_000_000, not 1_050_000_000_000); test asserts correct value"
   - "rclpy.time.Time imported at top of file (not inline in method) since rclpy is already a module-level import; avoids inline import per execution rules"
 metrics:
-  commits: 4
+  commits: 5
   tests_added: 6
   tests_passing: 6
   files_changed: 6
@@ -68,6 +68,9 @@ metrics:
 | Key strings in tumbller.launch.py | ALL PRESENT: velocity_smoother, cmd_vel_raw, smoothed_cmd_vel, enable_stamped_cmd_vel |
 | Key strings in protocol.py | ALL PRESENT: MSG_CMD_VELOCITY, encode_cmd_velocity |
 | No 1e-9 in odom covariances | CONFIRMED |
+| ruff check (CI gate) | PASSED — all checks passed |
+| mypy (CI gate) | PASSED — no issues (fixed pre-existing Optional[int] errors in _compute_odometry with assert guards) |
+| ruff format --check | PARTIAL — protocol.py and serial_bridge_node.py have pre-existing format divergence predating this plan; test_protocol.py reformatted and passes |
 | CHECK 1 (Docker smoother param verify) | human_needed — requires Docker daemon |
 
 ## Deviations from Plan
@@ -78,6 +81,10 @@ metrics:
 
 3. **rclpy.time.Time imported at top of file** (not inline in `_handle_sensor_data`): Per execution rule, since `rclpy` is already a module-level import, the `Time` class is imported at the top rather than with an inline `from rclpy.time import Time as RclpyTime`.
 
+4. **Pre-existing mypy errors fixed**: `_compute_odometry` had pre-existing `Optional[int]` subtraction errors. Fixed with `assert self._enc_left_prev is not None` / `assert self._enc_right_prev is not None` guards that match the runtime invariant enforced by the seeding guard.
+
+5. **ruff format pre-existing divergence**: `protocol.py` and `serial_bridge_node.py` use multi-space `=` alignment that ruff-format collapses. These were already failing `ruff format --check` before this plan. Not fixed here to avoid an unrelated diff; `test_protocol.py` (new file) was reformatted and passes.
+
 ## Self-Check
 
-PASSED — all 6 pytest tests green, all automated CHECK 2/3/4 assertions satisfied, 4 commits made.
+PASSED — all 6 pytest tests green, all automated CHECK 2/3/4 assertions satisfied, 5 commits made. ruff check and mypy both pass. ruff format pre-existing divergence noted as known baseline condition.
