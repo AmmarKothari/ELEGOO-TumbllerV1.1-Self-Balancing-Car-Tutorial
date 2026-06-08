@@ -9,7 +9,7 @@
 | 1 | Infrastructure & Environment | 1/1 | Complete    | 2026-06-08 |
 | 2 | Firmware Restore & Protocol Extension | 1/1 | Complete    | 2026-06-07 |
 | 3 | ROS2 Pipeline Code | 1/1 | Complete    | 2026-06-07 |
-| 4 | Nav2 & EKF Config | Configure EKF fusion, Nav2 lifecycle stack, map save/load, and teleop — validated by bag replay | EKF-01, NAV2-01, SLAM-03, SLAM-04 | No |
+| 4 | Nav2 & EKF Config | 1/1 | Complete    | 2026-06-08 |
 | 5 | Balance Tuning & Bluetooth | Tune the robot to balance stably and bring up reliable 115200-baud Bluetooth telemetry and control | BALANCE-02, BALANCE-03, BT-01, BT-02, BT-03, BT-04 | Yes |
 | 6 | SLAM Mapping | Build a live 2D occupancy map by teleoperating the physical robot | SLAM-01, SLAM-02 | Yes |
 | 7 | Nav2 Navigation | Autonomously navigate to RViz goal poses with forward collision avoidance | NAV2-02, NAV2-03 | Yes |
@@ -74,7 +74,7 @@ Plans:
 
 **Plans:** 1 plan
 Plans:
-- [ ] 04-01-PLAN.md — EKF config, bridge publish_tf params, Nav2 lifecycle launch, map save/load, teleop wiring, bag replay validation
+- [x] 04-01-PLAN.md — EKF config, bridge publish_tf params, Nav2 lifecycle launch, map save/load, teleop wiring, bag replay validation
 
 ---
 

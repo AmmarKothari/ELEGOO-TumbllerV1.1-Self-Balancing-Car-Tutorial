@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_execute
+status: ready_to_plan
 last_updated: 2026-06-07T00:00:00.000Z
 progress:
   total_phases: 7
-  completed_phases: 3
-  total_plans: 3
-  completed_plans: 3
-  percent: 43
-stopped_at: Phase 4 planned (04-01-PLAN.md) — ready to execute
+  completed_phases: 4
+  total_plans: 4
+  completed_plans: 4
+  percent: 57
+stopped_at: Phase 4 complete (04-01) — hardware-independent phases done; ready to plan Phase 5 (hardware required)
 ---
 
 # Project State
@@ -32,14 +32,14 @@ See: .planning/PROJECT.md
 | 1 | Infrastructure & Environment | Complete |
 | 2 | Firmware Restore & Protocol Extension | Complete |
 | 3 | ROS2 Pipeline Code | Complete |
-| 4 | Nav2 & EKF Config | Pending |
+| 4 | Nav2 & EKF Config | Complete |
 | 5 | Balance Tuning & Bluetooth | Pending |
 | 6 | SLAM Mapping | Pending |
 | 7 | Nav2 Navigation | Pending |
 
 ## Active Work
 
-Phase 4 plan complete (04-01-PLAN.md). 4 tasks: EKF config + publish_tf gates, Nav2 lifecycle launch, map save/load + teleop + Makefile fixes, bag replay infra. Task 5 human-verify (Docker EKF/Nav2 checks). Ready to execute.
+Phase 4 complete (04-01). EKF config (velocity-only, two_d_mode), publish_tf gates on both bridges, nav2.launch.py + teleop.launch.py, Makefile drive/map-save/nav2/record-ekf targets, bag replay infra. Docker human-verify (ekf_node name, lifecycle activation, teleop stamped param) pending. MILESTONE: all 4 hardware-independent phases done.
 
 ## Decisions
 
