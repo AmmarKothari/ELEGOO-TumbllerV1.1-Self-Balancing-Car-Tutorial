@@ -19,7 +19,7 @@ from geometry_msgs.msg import (
     PoseStamped,
     Quaternion,
     TransformStamped,
-    Twist,
+    TwistStamped,
 )
 from nav_msgs.msg import Odometry, Path
 from rclpy.qos import (
@@ -233,7 +233,7 @@ class SimBridgeNode(rclpy.node.Node):
         # Subscriptions
         # ------------------------------------------------------------------
         self.create_subscription(
-            Twist,
+            TwistStamped,
             "/tumbller/cmd_vel",
             self._cmd_vel_callback,
             _BEST_EFFORT_10,
@@ -254,11 +254,11 @@ class SimBridgeNode(rclpy.node.Node):
     # cmd_vel subscription callback
     # -----------------------------------------------------------------------
 
-    def _cmd_vel_callback(self, msg: Twist) -> None:
+    def _cmd_vel_callback(self, msg: TwistStamped) -> None:
         """Store the latest velocity command (thread-safe)."""
         with self._cmd_lock:
-            self._cmd_vx = msg.linear.x
-            self._cmd_wz = msg.angular.z
+            self._cmd_vx = msg.twist.linear.x
+            self._cmd_wz = msg.twist.angular.z
             self._last_cmd_vel_time = time.monotonic()
 
     # -----------------------------------------------------------------------

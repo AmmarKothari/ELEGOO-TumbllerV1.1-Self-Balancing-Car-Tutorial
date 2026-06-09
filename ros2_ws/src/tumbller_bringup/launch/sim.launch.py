@@ -72,10 +72,36 @@ def generate_launch_description():
         output='screen',
     )
 
+    # Velocity smoother: mirrors tumbller.launch.py chain so make drive works with sim.
+    # teleop → TwistStamped → /tumbller/cmd_vel_raw → smoother → /tumbller/cmd_vel → sim_bridge
+    smoother = Node(
+        package='nav2_velocity_smoother',
+        executable='velocity_smoother',
+        name='velocity_smoother',
+        parameters=[{
+            'smoothing_frequency': 20.0,
+            'scale_velocities': False,
+            'feedback': 'OPEN_LOOP',
+            'max_velocity': [0.15, 0.0, 0.5],
+            'min_velocity': [-0.15, 0.0, -0.5],
+            'max_accel': [0.5, 0.0, 1.0],
+            'max_decel': [-0.5, 0.0, -1.0],
+            'deadband_velocity': [0.0, 0.0, 0.0],
+            'velocity_timeout': 1.0,
+            'enable_stamped_cmd_vel': True,
+        }],
+        remappings=[
+            ('cmd_vel', '/tumbller/cmd_vel_raw'),
+            ('smoothed_cmd_vel', '/tumbller/cmd_vel'),
+        ],
+        output='screen',
+    )
+
     return LaunchDescription([
         obstacle_arg,
         rsp,
         sim_bridge,
         foxglove,
+        smoother,
         slam,
     ])
