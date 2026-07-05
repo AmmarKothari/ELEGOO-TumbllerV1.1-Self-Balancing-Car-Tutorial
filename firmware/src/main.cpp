@@ -228,10 +228,8 @@ static bool processSerialByte(uint8_t b)
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("DBG:start");
 
     sensorsInit();
-    Serial.println("DBG:sensors");
 
     pinMode(KEY_MODE, INPUT_PULLUP);
     attachPinChangeInterrupt(KEY_MODE, keyModeISR, FALLING);
@@ -239,17 +237,14 @@ void setup()
     rgb.begin();
     rgb.setBrightness(50);
     rgb.show();
-    Serial.println("DBG:rgb");
 
     carInitialize(); // starts the 5 ms MsTimer2 ISR, runs gyro bias calibration
-    Serial.println("DBG:carinit");
 
     last_sensor_tx_ms = millis();
     last_heartbeat_ms = millis();
 
     delay(2000); // let IMU and Kalman filter settle before measuring angle zero
     carCalibrate(); // set angle_zero to the robot's measured mechanical balance point
-    Serial.println("DBG:ready");
 }
 
 // ---------------------------------------------------------------------------
