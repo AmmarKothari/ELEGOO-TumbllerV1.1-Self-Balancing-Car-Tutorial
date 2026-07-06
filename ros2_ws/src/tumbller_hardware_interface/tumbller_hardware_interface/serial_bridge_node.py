@@ -32,6 +32,7 @@ from sensor_msgs.msg import BatteryState, Imu, LaserScan
 from std_msgs.msg import Empty, Float32
 
 from tumbller_hardware_interface.protocol import (
+    MSG_DEBUG,
     MSG_HEARTBEAT,
     MSG_SENSOR_DATA,
     decode_sensor_data,
@@ -265,6 +266,8 @@ class SerialBridgeNode(rclpy.node.Node):
             self._handle_sensor_data(payload)
         elif msg_type == MSG_HEARTBEAT:
             self._handle_heartbeat(payload)
+        elif msg_type == MSG_DEBUG:
+            self._handle_debug(payload)
         else:
             self.get_logger().debug(f"Unknown msg_type=0x{msg_type:02X}")
 
@@ -594,6 +597,18 @@ class SerialBridgeNode(rclpy.node.Node):
             self.get_logger().debug(f"Heartbeat: uptime={uptime_ms} ms")
         else:
             self.get_logger().debug("Heartbeat received (short payload)")
+
+    # -----------------------------------------------------------------------
+    # Debug message handler
+    # -----------------------------------------------------------------------
+
+    def _handle_debug(self, payload: bytes) -> None:
+        """Log a firmware debug string delivered via MSG_DEBUG frame."""
+        try:
+            msg = payload.decode("utf-8", errors="replace")
+        except Exception:
+            msg = payload.hex()
+        self.get_logger().debug(f"[firmware] {msg}")
 
     # -----------------------------------------------------------------------
     # Odometry computation

@@ -19,6 +19,7 @@ MSG_CMD_MOTION     = 0x02
 MSG_CMD_RESET_ODOM = 0x03
 MSG_HEARTBEAT      = 0x04
 MSG_CMD_VELOCITY   = 0x05
+MSG_DEBUG          = 0x06
 
 # ---------------------------------------------------------------------------
 # Sensor data struct

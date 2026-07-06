@@ -133,6 +133,35 @@ uint8_t proto_build_heartbeat(uint32_t uptime_ms, uint8_t *out_buf)
 }
 
 // ---------------------------------------------------------------------------
+// proto_send_debug
+//
+// Encodes msg as a MSG_DEBUG COBS frame and writes it directly to Serial.
+// Strings longer than DEBUG_MAX_PAYLOAD_LEN are silently truncated.
+// Safe to call from loop() only — do NOT call from inside the ISR.
+// ---------------------------------------------------------------------------
+void proto_send_debug(const char *msg)
+{
+    uint8_t payload_len = (uint8_t)strnlen(msg, DEBUG_MAX_PAYLOAD_LEN);
+
+    // Raw frame: [MSG_DEBUG, payload_len, <string bytes>, checksum]
+    // Maximum raw size: 1 + 1 + DEBUG_MAX_PAYLOAD_LEN + 1 = 35 bytes
+    uint8_t raw[2 + DEBUG_MAX_PAYLOAD_LEN + 1];
+    uint8_t idx = 0;
+
+    raw[idx++] = MSG_DEBUG;
+    raw[idx++] = payload_len;
+    memcpy(&raw[idx], msg, payload_len);
+    idx += payload_len;
+    raw[idx] = compute_checksum(raw, idx);
+    idx++;
+
+    // Wire frame: COBS overhead ≤ 2 bytes → maximum 37 bytes
+    uint8_t wire[2 + DEBUG_MAX_PAYLOAD_LEN + 3];
+    uint8_t wire_len = cobs_encode(raw, idx, wire);
+    Serial.write(wire, wire_len);
+}
+
+// ---------------------------------------------------------------------------
 // proto_parse_frame
 //
 // raw     – decoded (COBS-removed) frame bytes

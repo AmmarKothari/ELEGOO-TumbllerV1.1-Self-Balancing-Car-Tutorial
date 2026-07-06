@@ -230,6 +230,7 @@ void setup()
     Serial.begin(115200);
 
     sensorsInit();
+    proto_send_debug("sensors:ok");
 
     pinMode(KEY_MODE, INPUT_PULLUP);
     attachPinChangeInterrupt(KEY_MODE, keyModeISR, FALLING);
@@ -237,14 +238,17 @@ void setup()
     rgb.begin();
     rgb.setBrightness(50);
     rgb.show();
+    proto_send_debug("rgb:ok");
 
     carInitialize(); // starts the 5 ms MsTimer2 ISR, runs gyro bias calibration
+    proto_send_debug("carinit:ok");
 
     last_sensor_tx_ms = millis();
     last_heartbeat_ms = millis();
 
     delay(2000); // let IMU and Kalman filter settle before measuring angle zero
     carCalibrate(); // set angle_zero to the robot's measured mechanical balance point
+    proto_send_debug("ready");
 }
 
 // ---------------------------------------------------------------------------

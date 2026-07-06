@@ -8,11 +8,13 @@
 #define MSG_CMD_RESET_ODOM   0x03
 #define MSG_HEARTBEAT        0x04
 #define MSG_CMD_VELOCITY     0x05
+#define MSG_DEBUG            0x06
 
 #define SENSOR_DATA_PAYLOAD_LEN  40
 #define CMD_MOTION_PAYLOAD_LEN   2
 #define HEARTBEAT_PAYLOAD_LEN    4
 #define CMD_VELOCITY_PAYLOAD_LEN 4
+#define DEBUG_MAX_PAYLOAD_LEN    32
 
 #define PROTO_MAX_RAW_FRAME      43
 #define PROTO_MAX_WIRE_FRAME     45
@@ -66,6 +68,8 @@ uint8_t cobs_decode(const uint8_t* src, uint8_t src_len, uint8_t* dst);
 uint8_t proto_build_sensor_data(const SensorDataPayload* p, uint8_t* out_buf);
 
 uint8_t proto_build_heartbeat(uint32_t uptime_ms, uint8_t* out_buf);
+
+void proto_send_debug(const char* msg);
 
 uint8_t proto_parse_frame(const uint8_t* raw, uint8_t raw_len,
                           CmdMotionPayload* cmd_motion, uint8_t* reset_odom,
