@@ -44,7 +44,11 @@ boolean carInitialize_en = true;
 // --------------------------------------------------------------------------
 #define AVOID_CM        10.0   // back away from anything closer than this
 #define CLEAR_CM        18.0   // hysteresis: resume wandering past this
-#define ULTRA_MAX_CM   200.0   // readings above this are "nothing in range"
+
+// One avoid cycle = AVOID_REVERSE_MS reversing, then rotating. If still
+// blocked after a full cycle the manoeuvre restarts from the reverse.
+#define AVOID_REVERSE_MS  700UL
+#define AVOID_CYCLE_MS   1600UL
 
 #define SPEED_CRUISE    32
 #define SPEED_BACK     -34
@@ -201,7 +205,7 @@ static void runBehaviour()
 
   case B_AVOID:
     // Reverse away first, then rotate, so it never grinds into the obstacle.
-    if (now - beat_time < 700) {
+    if (now - beat_time < AVOID_REVERSE_MS) {
       setting_car_speed = SPEED_BACK;
       setting_turn_speed = 0;
     } else {
@@ -226,6 +230,14 @@ static void updateObstacle()
       // between two walls in a corner.
       avoid_dir = random(2) ? 1 : -1;
       setBehaviour(B_AVOID, 0);
+    } else if (millis() - beat_time > AVOID_CYCLE_MS) {
+      // Still blocked after a full reverse-then-rotate cycle. Restart the
+      // cycle (and pick a new direction) rather than rotating forever:
+      // beat_time drives the reverse/rotate split, and without this it stays
+      // frozen at the original entry, so the robot would spin against a wall
+      // indefinitely instead of backing away from it.
+      avoid_dir = random(2) ? 1 : -1;
+      beat_time = millis();
     }
     // Keep extending while the obstacle is still close.
     behaviour_until = millis() + 1500;
