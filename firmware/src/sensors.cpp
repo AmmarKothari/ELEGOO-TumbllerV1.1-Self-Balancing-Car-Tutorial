@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#define LIBCALL_PINCHANGEINT
 #include <PinChangeInt.h>
 #include "pins.h"
 #include "sensors.h"
