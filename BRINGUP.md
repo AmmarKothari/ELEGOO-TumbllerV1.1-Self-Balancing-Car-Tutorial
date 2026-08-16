@@ -46,6 +46,66 @@ torque the controller asks for, and it falls over while the code looks fine.
 
 ---
 
+## What actually went wrong (2026-08-15)
+
+**The pack was flat and the robot was running on USB power alone.**
+`tools/PowerCheck` measured **4.08 V**, far below the factory 7.0 V cutoff.
+
+The failure mode is worth remembering because it mimics a dead board:
+
+- minimal sketches (`tools/PortCheck`, `tools/I2CScan`, `tools/PowerCheck`)
+  ran perfectly, and the MPU6050 answered on I2C at `0x68`
+- the factory sketch printed **nothing at all**
+
+USB alone cannot supply the LEDs and motors, so the instant `setup()` reached
+the peripheral init the 5V rail sagged and the board brown-out reset. It was
+reset-looping at ~1 Hz, restarting before it ever reached `loop()` — where the
+factory sketch's only `Serial.println` lives.
+
+Two debugging lessons from that session:
+
+1. **`Serial.println` is interrupt-buffered.** A sketch that hangs or resets
+   mid-print emits only the couple of characters already in the shift
+   register. Instrumenting `setup()` is useless without a `Serial.flush()`
+   after each trace — with the flush, the last line printed is the true hang
+   point, and the repeating first line is what exposed the reset loop.
+2. **A silent board is not necessarily a dead board.** Always run a probe that
+   prints *before* any peripheral init (`tools/PortCheck`) to separate "MCU not
+   running" from "MCU browning out during init".
+
+After switching the pack on the same probe read **7.30 V** — above the 7.0 V
+cutoff but still under the factory's 7.8 V healthy threshold, so charge it
+before judging balance quality.
+
+### Uploading on battery power
+
+Once running on battery, the DTR auto-reset stops reliably dropping the board
+into the bootloader and avrdude reports `programmer is not responding`. Tap the
+**RESET** button on the Nano while retrying:
+
+```bash
+scripts/retry_flash.sh playbuild /dev/ttyUSB0
+```
+
+### Bootloader speed
+
+This board answers on `arduino:avr:nano` (**115200** bootloader), **not**
+`arduino:avr:nano:cpu=atmega328old` (57600) — despite the ROS2 firmware's
+PlatformIO environment being named `nano328old`. Using the wrong FQBN gives
+`not in sync` with garbage response bytes.
+
+### Reading the serial port
+
+Two traps cost real time here:
+
+- `arduino-cli monitor` emits nothing in a non-interactive shell. Capture with
+  `dd if=/dev/ttyUSB0 of=out.bin bs=1 count=300` after `stty -F /dev/ttyUSB0
+  9600 cs8 -cstopb -parenb raw -echo hupcl`.
+- `cat` is aliased to `lolcat` in this user's shell and swallows binary data
+  while printing its own banner. Use `od -c` on a captured file instead.
+
+---
+
 ## Known divergence: `angle_zero`
 
 The two firmwares choose the balance target differently, and this is the
@@ -86,6 +146,62 @@ Two ways out, in order of preference:
    the target.
 
 Until one is applied, **the ROS2 firmware must be reset while held upright.**
+
+---
+
+## Playful mode — `tools/Playful`
+
+The toddler-facing behaviour, built on the factory balance loop.
+
+```bash
+arduino-cli compile --fqbn arduino:avr:nano --output-dir playbuild tools/Playful
+scripts/retry_flash.sh playbuild /dev/ttyUSB0     # tap RESET while this runs
+```
+
+**Hold the robot upright at power-on** and let it settle for ~3.5 s (steady
+blue) before it starts moving.
+
+### Obstacle response
+
+Anything closer than **10 cm** preempts whatever it was doing: it reverses for
+0.7 s, then rotates away, flashing red. It resumes wandering only once past
+**18 cm** — the hysteresis gap stops it flickering in and out of avoidance at
+exactly 10 cm. The turn direction is re-randomised on each trigger so it cannot
+sit in a corner ping-ponging between two walls.
+
+Echo readings of 0 (no return) are treated as *clear*, not as an obstacle at
+0 cm — otherwise a missed echo would slam it into permanent reverse.
+
+### Wander repertoire
+
+Picked at random with the weights below whenever the current behaviour expires:
+
+| Behaviour | Odds | What it looks like | Colour |
+|---|---|---|---|
+| Cruise | 30% | rolls forward on a lazy S-curve | green |
+| Spin | 20% | spins on the spot, flickering colours | blue/yellow |
+| Backup | 12% | reverses for a beat | yellow |
+| Wiggle | 16% | fast forward/back jitter every 170 ms | red/blue |
+| Look around | 12% | stands still, sweeps left and right | white |
+| Dance | 10% | alternating spins, colour changes every 320 ms | cycles |
+
+The S-curve on cruise and the sweep on look-around are sine-driven rather than
+fixed turns, which reads as curiosity rather than a machine following a path.
+
+### Safety
+
+Fall-detect is untouched: the factory ISR forces `STOP` and cuts the motors
+whenever tilt leaves ±22°. `Playful` parks `motion_mode` in `STANDBY` — not
+`STOP`/`START` — precisely so that check stays armed while the behaviour code
+owns the setpoints. When a fall is detected it holds still with red lights and
+re-settles automatically once you stand it back up. The factory
+`voltageMeasure()` low-battery cutout also still runs every loop.
+
+### Live telemetry
+
+At 9600 baud it prints `b=<behaviour> d=<distance cm> a=<angle> v=<speed>`
+twice a second, which is enough to tell "not balancing" from "balancing but not
+seeing obstacles".
 
 ---
 
