@@ -1,2 +1,6 @@
-# arduino-cli build output (scripts/build_and_flash.sh --output-dir)
 /build/
+/pcbuild/
+/i2cbuild/
+/tracebuild/
+/pwrbuild/
+/playbuild/

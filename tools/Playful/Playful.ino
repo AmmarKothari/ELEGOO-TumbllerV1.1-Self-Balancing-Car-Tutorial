@@ -1,0 +1,305 @@
+/*
+ * Playful — a toddler-facing wander/avoid behaviour for the Tumbller.
+ *
+ * Built on the factory balance loop (BalanceCar.h drives a 5 ms MsTimer2 ISR
+ * that does the Kalman filter, the balance PID and the speed PID). Everything
+ * here runs in loop() and steers that controller by writing the two setpoints
+ * it consumes:
+ *
+ *     setting_car_speed   forward / backward   (+ forward, - backward)
+ *     setting_turn_speed  rotation             (+ one way, - the other)
+ *
+ * Deliberately does NOT call the factory setMotionState(): that function
+ * rewrites both setpoints from motion_mode every iteration and zeroes them in
+ * STANDBY, which would fight this state machine. motion_mode is parked in
+ * STANDBY instead, which keeps the ISR's fall-detect active (BalanceCar.h
+ * forces STOP whenever the tilt leaves +/-22 degrees and motion_mode is
+ * neither START nor STOP) while leaving the setpoints under our control.
+ *
+ * Behaviour contract:
+ *   - anything closer than AVOID_CM triggers a back-off-and-turn, preempting
+ *     whatever else was happening
+ *   - otherwise it wanders: cruising, spinning, reversing, wiggling, pausing
+ *     to "look around", and occasionally dancing
+ *
+ * Power note: the pack must be switched on and charged. On USB alone the 5V
+ * rail sags as soon as the LEDs and motors engage and the board brown-out
+ * reset-loops at roughly 1 Hz. tools/PowerCheck reports the pack voltage.
+ */
+#include <Arduino.h>
+#include "PinChangeInt.h"
+#include "Pins.h"
+#include "mode.h"
+#include "Command.h"
+#include "BalanceCar.h"
+#include "Rgb.h"
+#include "Ultrasonic.h"
+#include "voltage.h"
+
+unsigned long start_prev_time = 0;
+boolean carInitialize_en = true;
+
+// --------------------------------------------------------------------------
+// Tuning
+// --------------------------------------------------------------------------
+#define AVOID_CM        10.0   // back away from anything closer than this
+#define CLEAR_CM        18.0   // hysteresis: resume wandering past this
+#define ULTRA_MAX_CM   200.0   // readings above this are "nothing in range"
+
+#define SPEED_CRUISE    32
+#define SPEED_BACK     -34
+#define SPEED_WIGGLE    46
+#define TURN_GENTLE     18
+#define TURN_SPIN       68
+#define TURN_LOOK       26
+
+// How long to stay upright before play starts, so the balance loop settles.
+#define SETTLE_MS     3500UL
+
+// --------------------------------------------------------------------------
+// Behaviour state machine
+// --------------------------------------------------------------------------
+enum Behaviour {
+  B_SETTLE,   // hold still while balance stabilises
+  B_CRUISE,   // roll forward with a lazy drift
+  B_SPIN,     // spin on the spot
+  B_BACKUP,   // reverse for a beat
+  B_WIGGLE,   // fast forward/back jitter
+  B_LOOK,     // stand still and sweep left/right
+  B_DANCE,    // alternating spins with colour changes
+  B_AVOID,    // obstacle response (preempts everything)
+};
+
+static Behaviour behaviour = B_SETTLE;
+static unsigned long behaviour_until = 0;   // millis deadline
+static unsigned long beat_time = 0;         // sub-rhythm within a behaviour
+static int beat = 0;
+static int spin_dir = 1;
+static int avoid_dir = 1;
+static unsigned long last_distance_ms = 0;
+
+// The factory palette has no white; build one from the 4-LED primitive.
+static void rgbWhite()
+{
+  rgb.setColorNew(255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255);
+  rgb.setColorOld(255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255);
+}
+
+static void setBehaviour(Behaviour b, unsigned long duration_ms)
+{
+  behaviour = b;
+  behaviour_until = millis() + duration_ms;
+  beat_time = millis();
+  beat = 0;
+}
+
+// Distance is only meaningful when the echo came back in range; treat 0 and
+// absurd values as "clear" so a missing echo never fakes an obstacle.
+static bool obstacleWithin(double cm)
+{
+  return distance_value > 0.5 && distance_value < cm;
+}
+
+// --------------------------------------------------------------------------
+// Pick the next thing to do. Weighted so it mostly cruises but interrupts
+// itself often enough to stay interesting to watch.
+// --------------------------------------------------------------------------
+static void chooseNextBehaviour()
+{
+  int roll = random(100);
+
+  if (roll < 30) {
+    setBehaviour(B_CRUISE, random(1200, 2600));
+  } else if (roll < 50) {
+    spin_dir = random(2) ? 1 : -1;
+    setBehaviour(B_SPIN, random(700, 1800));
+  } else if (roll < 62) {
+    setBehaviour(B_BACKUP, random(600, 1200));
+  } else if (roll < 78) {
+    setBehaviour(B_WIGGLE, random(1400, 2400));
+  } else if (roll < 90) {
+    setBehaviour(B_LOOK, random(1200, 2200));
+  } else {
+    setBehaviour(B_DANCE, random(2400, 3600));
+  }
+}
+
+// --------------------------------------------------------------------------
+// Drive each behaviour. Every branch writes both setpoints so nothing is
+// left over from the previous state.
+// --------------------------------------------------------------------------
+static void runBehaviour()
+{
+  unsigned long now = millis();
+
+  switch (behaviour) {
+
+  case B_SETTLE:
+    setting_car_speed = 0;
+    setting_turn_speed = 0;
+    rgb.brightBlueColor();
+    if (now > SETTLE_MS) chooseNextBehaviour();
+    break;
+
+  case B_CRUISE:
+    setting_car_speed = SPEED_CRUISE;
+    // Lazy S-curve rather than a straight line: more lifelike, and it keeps
+    // the robot off the walls a little longer.
+    setting_turn_speed = (int)(TURN_GENTLE * sin(now / 900.0));
+    rgb.brightGreenColor();
+    break;
+
+  case B_SPIN:
+    setting_car_speed = 0;
+    setting_turn_speed = TURN_SPIN * spin_dir;
+    if (now - beat_time > 150) {
+      beat_time = now;
+      // Flicker between two colours so the spin reads as "excited".
+      if (++beat & 1) rgb.brightBlueColor(); else rgb.brightYellowColor();
+    }
+    break;
+
+  case B_BACKUP:
+    setting_car_speed = SPEED_BACK;
+    setting_turn_speed = 0;
+    rgb.brightYellowColor();
+    break;
+
+  case B_WIGGLE:
+    // Quick back-and-forth. Short beats so it reads as a jiggle, not driving.
+    if (now - beat_time > 170) {
+      beat_time = now;
+      beat++;
+    }
+    setting_car_speed = (beat & 1) ? SPEED_WIGGLE : -SPEED_WIGGLE;
+    setting_turn_speed = 0;
+    if (beat & 1) rgb.brightRedColor(); else rgb.brightBlueColor();
+    break;
+
+  case B_LOOK:
+    // Stand still and sweep, like it is looking around the room.
+    setting_car_speed = 0;
+    setting_turn_speed = (int)(TURN_LOOK * sin(now / 400.0));
+    rgbWhite();
+    break;
+
+  case B_DANCE:
+    if (now - beat_time > 320) {
+      beat_time = now;
+      beat++;
+      spin_dir = -spin_dir;
+      switch (beat & 3) {
+        case 0: rgb.brightRedColor();    break;
+        case 1: rgb.brightGreenColor();  break;
+        case 2: rgb.brightBlueColor();   break;
+        default: rgb.brightYellowColor(); break;
+      }
+    }
+    setting_car_speed = (beat & 1) ? 14 : -14;
+    setting_turn_speed = TURN_SPIN * spin_dir;
+    break;
+
+  case B_AVOID:
+    // Reverse away first, then rotate, so it never grinds into the obstacle.
+    if (now - beat_time < 700) {
+      setting_car_speed = SPEED_BACK;
+      setting_turn_speed = 0;
+    } else {
+      setting_car_speed = 0;
+      setting_turn_speed = TURN_SPIN * avoid_dir;
+    }
+    rgb.flashRedColor();
+    break;
+  }
+
+  if (behaviour != B_AVOID && behaviour != B_SETTLE && millis() > behaviour_until) {
+    chooseNextBehaviour();
+  }
+}
+
+// --------------------------------------------------------------------------
+static void updateObstacle()
+{
+  if (obstacleWithin(AVOID_CM)) {
+    if (behaviour != B_AVOID) {
+      // Alternate which way it turns away so it cannot get stuck oscillating
+      // between two walls in a corner.
+      avoid_dir = random(2) ? 1 : -1;
+      setBehaviour(B_AVOID, 0);
+    }
+    // Keep extending while the obstacle is still close.
+    behaviour_until = millis() + 1500;
+    return;
+  }
+
+  // Leave AVOID only once comfortably clear, and only after the manoeuvre has
+  // had time to finish.
+  if (behaviour == B_AVOID && !obstacleWithin(CLEAR_CM) && millis() > behaviour_until) {
+    chooseNextBehaviour();
+  }
+}
+
+// --------------------------------------------------------------------------
+void setup()
+{
+  Serial.begin(9600);
+  Serial.println(F("PLAYFUL: boot"));
+  Serial.flush();
+
+  ultrasonicInit();
+  keyInit();
+  rgb.initialize();
+  voltageInit();
+  start_prev_time = millis();
+  carInitialize();          // starts the 5 ms balance ISR
+
+  // Seed from a floating analog pin so the wander pattern differs per power-up.
+  randomSeed(analogRead(A0) ^ micros());
+
+  motion_mode = STANDBY;    // keeps ISR fall-detect live, setpoints ours
+  function_mode = IDLE;
+
+  Serial.println(F("PLAYFUL: ready — hold upright"));
+  Serial.flush();
+}
+
+void loop()
+{
+  getKeyValue();       // power/mode button still works
+  voltageMeasure();    // factory low-battery cutout stays in charge
+
+  // Ultrasonic is interrupt-driven; poll it on a fixed cadence.
+  if (millis() - last_distance_ms > 60) {
+    last_distance_ms = millis();
+    getDistance();
+  }
+
+  // If the ISR tripped fall-detect, sit out until it is upright again.
+  if (motion_mode == STOP) {
+    setting_car_speed = 0;
+    setting_turn_speed = 0;
+    rgb.brightRedColor();
+    if (balance_angle_min <= kalmanfilter_angle && kalmanfilter_angle <= balance_angle_max) {
+      motion_mode = STANDBY;
+      setBehaviour(B_SETTLE, 0);
+      start_prev_time = millis();
+    }
+    return;
+  }
+
+  updateObstacle();
+  runBehaviour();
+
+  static unsigned long print_time;
+  if (millis() - print_time > 500) {
+    print_time = millis();
+    Serial.print(F("b="));
+    Serial.print((int)behaviour);
+    Serial.print(F(" d="));
+    Serial.print(distance_value, 1);
+    Serial.print(F(" a="));
+    Serial.print(kalmanfilter_angle, 1);
+    Serial.print(F(" v="));
+    Serial.println(setting_car_speed);
+  }
+}
