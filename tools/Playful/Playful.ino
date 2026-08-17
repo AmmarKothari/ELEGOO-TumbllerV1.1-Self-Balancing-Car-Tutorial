@@ -6,7 +6,9 @@
  * here runs in loop() and steers that controller by writing the two setpoints
  * it consumes:
  *
- *     setting_car_speed   forward / backward   (+ forward, - backward)
+ *     setting_car_speed   drive  (sign is inverted on this robot: positive
+ *                                drives AWAY from the ultrasonic sensor, so
+ *                                all code here goes through drive())
  *     setting_turn_speed  rotation             (+ one way, - the other)
  *
  * Deliberately does NOT call the factory setMotionState(): that function
@@ -55,8 +57,18 @@ boolean carInitialize_en = true;
 #define AVOID_REVERSE_MS  700UL
 #define AVOID_CYCLE_MS   1600UL
 
-#define SPEED_CRUISE    32
-#define SPEED_BACK     -34
+// Sign convention. A positive setting_car_speed drives this robot AWAY from
+// the ultrasonic sensor, which is the wrong way round for reasoning about
+// obstacles: the sensor looks where we want "forward" to be. So every speed
+// below is expressed in sensor-forward terms — positive = the direction the
+// sensor faces — and drive() applies the flip in exactly one place.
+//
+// This also fixes a real bug: the avoid manoeuvre used a negative speed to
+// "reverse", which on this robot drove it INTO the obstacle it had just seen.
+#define FORWARD_SIGN   (-1)
+
+#define SPEED_CRUISE    32   // forward, the way the sensor looks
+#define SPEED_BACK      34   // magnitude; always applied as reverse
 #define SPEED_WIGGLE    46
 #define TURN_GENTLE     18
 #define TURN_SPIN       68
@@ -94,6 +106,13 @@ static void rgbWhite()
   rgb.setColorOld(255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255);
 }
 
+// Positive argument means "toward the ultrasonic sensor". Single point where
+// the robot's inverted speed sign is applied.
+static inline void drive(int forward)
+{
+  setting_car_speed = FORWARD_SIGN * forward;
+}
+
 static void setBehaviour(Behaviour b, unsigned long duration_ms)
 {
   behaviour = b;
@@ -105,10 +124,6 @@ static void setBehaviour(Behaviour b, unsigned long duration_ms)
 // Self-contained ultrasonic read. The factory getDistance() attaches a
 // pin-change interrupt to ECHO at runtime; this avoids that path entirely.
 //
-// The 5 ms balance ISR fires during pulseIn and can only ever *lengthen* the
-// measured pulse, which reads as farther away — the dangerous direction, since
-// it would miss an obstacle. Taking the minimum of several samples cancels
-// that: the least-interrupted sample is the truest one.
 // An HC-SR04 cannot resolve closer than ~2 cm; anything shorter is crosstalk
 // or a ringing transducer, not an object.
 #define ULTRA_MIN_VALID_CM 2.0
@@ -168,19 +183,22 @@ static void chooseNextBehaviour()
 {
   int roll = random(100);
 
-  if (roll < 30) {
-    setBehaviour(B_CRUISE, random(1200, 2600));
-  } else if (roll < 50) {
-    spin_dir = random(2) ? 1 : -1;
-    setBehaviour(B_SPIN, random(700, 1800));
+  // Weighted toward cruising forward — the sensor-facing direction — so it
+  // covers ground and explores rather than fidgeting in one spot. The
+  // stationary tricks still appear often enough to stay entertaining.
+  if (roll < 48) {
+    setBehaviour(B_CRUISE, random(2000, 4000));
   } else if (roll < 62) {
-    setBehaviour(B_BACKUP, random(600, 1200));
-  } else if (roll < 78) {
-    setBehaviour(B_WIGGLE, random(1400, 2400));
-  } else if (roll < 90) {
-    setBehaviour(B_LOOK, random(1200, 2200));
+    spin_dir = random(2) ? 1 : -1;
+    setBehaviour(B_SPIN, random(700, 1600));
+  } else if (roll < 68) {
+    setBehaviour(B_BACKUP, random(500, 900));
+  } else if (roll < 80) {
+    setBehaviour(B_WIGGLE, random(1200, 2000));
+  } else if (roll < 88) {
+    setBehaviour(B_LOOK, random(1000, 1800));
   } else {
-    setBehaviour(B_DANCE, random(2400, 3600));
+    setBehaviour(B_DANCE, random(2200, 3400));
   }
 }
 
@@ -195,14 +213,14 @@ static void runBehaviour()
   switch (behaviour) {
 
   case B_SETTLE:
-    setting_car_speed = 0;
+    drive(0);
     setting_turn_speed = 0;
     rgb.brightBlueColor();
     if (now > SETTLE_MS) chooseNextBehaviour();
     break;
 
   case B_CRUISE:
-    setting_car_speed = SPEED_CRUISE;
+    drive(SPEED_CRUISE);
     // Lazy S-curve rather than a straight line: more lifelike, and it keeps
     // the robot off the walls a little longer.
     setting_turn_speed = (int)(TURN_GENTLE * sin(now / 900.0));
@@ -210,7 +228,7 @@ static void runBehaviour()
     break;
 
   case B_SPIN:
-    setting_car_speed = 0;
+    drive(0);
     setting_turn_speed = TURN_SPIN * spin_dir;
     if (now - beat_time > 150) {
       beat_time = now;
@@ -220,7 +238,7 @@ static void runBehaviour()
     break;
 
   case B_BACKUP:
-    setting_car_speed = SPEED_BACK;
+    drive(-SPEED_BACK);
     setting_turn_speed = 0;
     rgb.brightYellowColor();
     break;
@@ -231,14 +249,14 @@ static void runBehaviour()
       beat_time = now;
       beat++;
     }
-    setting_car_speed = (beat & 1) ? SPEED_WIGGLE : -SPEED_WIGGLE;
+    drive((beat & 1) ? SPEED_WIGGLE : -SPEED_WIGGLE);
     setting_turn_speed = 0;
     if (beat & 1) rgb.brightRedColor(); else rgb.brightBlueColor();
     break;
 
   case B_LOOK:
     // Stand still and sweep, like it is looking around the room.
-    setting_car_speed = 0;
+    drive(0);
     setting_turn_speed = (int)(TURN_LOOK * sin(now / 400.0));
     rgbWhite();
     break;
@@ -255,17 +273,17 @@ static void runBehaviour()
         default: rgb.brightYellowColor(); break;
       }
     }
-    setting_car_speed = (beat & 1) ? 14 : -14;
+    drive((beat & 1) ? 14 : -14);
     setting_turn_speed = TURN_SPIN * spin_dir;
     break;
 
   case B_AVOID:
     // Reverse away first, then rotate, so it never grinds into the obstacle.
     if (now - beat_time < AVOID_REVERSE_MS) {
-      setting_car_speed = SPEED_BACK;
+      drive(-SPEED_BACK);   // away from the obstacle the sensor sees
       setting_turn_speed = 0;
     } else {
-      setting_car_speed = 0;
+      drive(0);
       setting_turn_speed = TURN_SPIN * avoid_dir;
     }
     rgb.flashRedColor();
@@ -364,7 +382,7 @@ void loop()
 
   // If the ISR tripped fall-detect, sit out until it is upright again.
   if (motion_mode == STOP) {
-    setting_car_speed = 0;
+    drive(0);
     setting_turn_speed = 0;
     rgb.brightRedColor();
     if (balance_angle_min <= kalmanfilter_angle && kalmanfilter_angle <= balance_angle_max) {
@@ -388,7 +406,8 @@ void loop()
     Serial.print(F(" a="));
     Serial.print(kalmanfilter_angle, 1);
     Serial.print(F(" v="));
-    Serial.println(setting_car_speed);
+    // Reported sensor-forward, matching drive(): positive = toward the sensor.
+    Serial.println(FORWARD_SIGN * setting_car_speed);
   }
 }
 
