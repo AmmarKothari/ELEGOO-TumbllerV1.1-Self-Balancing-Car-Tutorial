@@ -109,11 +109,16 @@ static void setBehaviour(Behaviour b, unsigned long duration_ms)
 // measured pulse, which reads as farther away — the dangerous direction, since
 // it would miss an obstacle. Taking the minimum of several samples cancels
 // that: the least-interrupted sample is the truest one.
+// An HC-SR04 cannot resolve closer than ~2 cm; anything shorter is crosstalk
+// or a ringing transducer, not an object.
+#define ULTRA_MIN_VALID_CM 2.0
+
 static void readDistance()
 {
-  double best = -1.0;
+  double s[5];
+  uint8_t n = 0;
 
-  for (uint8_t i = 0; i < 3; i++) {
+  for (uint8_t i = 0; i < 5; i++) {
     digitalWrite(TRIG_PIN, LOW);
     delayMicroseconds(3);
     digitalWrite(TRIG_PIN, HIGH);
@@ -124,13 +129,28 @@ static void readDistance()
     unsigned long us = pulseIn(ECHO_PIN, HIGH, 20000UL);
     if (us > 0) {
       double cm = us / 58.0;
-      if (best < 0 || cm < best) best = cm;
+      if (cm >= ULTRA_MIN_VALID_CM) s[n++] = cm;
     }
     delayMicroseconds(500);
   }
 
-  // No echo at all means nothing in range, not an obstacle at 0 cm.
-  distance_value = (best < 0) ? 999.0 : best;
+  if (n == 0) {
+    // No echo at all means nothing in range, not an obstacle at 0 cm.
+    distance_value = 999.0;
+    return;
+  }
+
+  // Median, not minimum. The 5 ms balance ISR can only lengthen a pulse, and a
+  // reflection or ringing transducer can only shorten one, so outliers appear
+  // at BOTH ends. An earlier minimum-of-3 let a single spurious short echo win
+  // and fired phantom avoids at ~0.9 cm; the median rejects either extreme.
+  for (uint8_t i = 1; i < n; i++) {
+    double v = s[i];
+    int8_t j = i - 1;
+    while (j >= 0 && s[j] > v) { s[j + 1] = s[j]; j--; }
+    s[j + 1] = v;
+  }
+  distance_value = s[n / 2];
 }
 
 // Distance is only meaningful when the echo came back in range; treat 0 and
