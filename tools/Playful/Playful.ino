@@ -27,6 +27,11 @@
  * reset-loops at roughly 1 Hz. tools/PowerCheck reports the pack voltage.
  */
 #include <Arduino.h>
+// We provide our own PCINT2 (port D) handler for the right encoder, so stop
+// PinChangeInt.h defining a competing ISR for that vector. The library is
+// still included because other factory headers reference its symbols; we
+// simply never call attachPinChangeInterrupt, which restarts this board.
+#define NO_PORTD_PINCHANGES
 #include "PinChangeInt.h"
 #include "Pins.h"
 #include "mode.h"
@@ -95,6 +100,37 @@ static void setBehaviour(Behaviour b, unsigned long duration_ms)
   behaviour_until = millis() + duration_ms;
   beat_time = millis();
   beat = 0;
+}
+
+// Self-contained ultrasonic read. The factory getDistance() attaches a
+// pin-change interrupt to ECHO at runtime; this avoids that path entirely.
+//
+// The 5 ms balance ISR fires during pulseIn and can only ever *lengthen* the
+// measured pulse, which reads as farther away — the dangerous direction, since
+// it would miss an obstacle. Taking the minimum of several samples cancels
+// that: the least-interrupted sample is the truest one.
+static void readDistance()
+{
+  double best = -1.0;
+
+  for (uint8_t i = 0; i < 3; i++) {
+    digitalWrite(TRIG_PIN, LOW);
+    delayMicroseconds(3);
+    digitalWrite(TRIG_PIN, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(TRIG_PIN, LOW);
+
+    // 20 ms cap ~= 3.4 m; beyond that we do not care.
+    unsigned long us = pulseIn(ECHO_PIN, HIGH, 20000UL);
+    if (us > 0) {
+      double cm = us / 58.0;
+      if (best < 0 || cm < best) best = cm;
+    }
+    delayMicroseconds(500);
+  }
+
+  // No echo at all means nothing in range, not an obstacle at 0 cm.
+  distance_value = (best < 0) ? 999.0 : best;
 }
 
 // Distance is only meaningful when the echo came back in range; treat 0 and
@@ -262,9 +298,20 @@ void setup()
   #define STEP(x) do { Serial.println(F(x)); Serial.flush(); } while (0)
   STEP("PLAYFUL: boot");
 
-  ultrasonicInit();
-  STEP("PLAYFUL: ultrasonic");
-  keyInit();
+  // Deliberately NOT the factory ultrasonicInit(). That function also attaches
+  // pin-change interrupts to the A0/A1 IR receiver inputs, and the board
+  // reset-loops inside it on both USB and battery power. Only the ultrasonic
+  // ranger (TRIG 11 / ECHO A3) is needed here, so set up just that. Traced
+  // line by line so a single flash identifies any remaining culprit.
+  pinMode(ECHO_PIN, INPUT);
+  STEP("PLAYFUL: us-echo");
+  pinMode(TRIG_PIN, OUTPUT);
+  digitalWrite(TRIG_PIN, LOW);
+  STEP("PLAYFUL: us-trig");
+  // Not keyInit(): it attaches a pin-change interrupt on KEY_MODE and the
+  // board restarts there, the same way it did on the IR receiver pins. The
+  // mode button is not used by this behaviour, so just idle the pin.
+  pinMode(KEY_MODE, INPUT_PULLUP);
   STEP("PLAYFUL: key");
   rgb.initialize();
   STEP("PLAYFUL: rgb");
@@ -292,7 +339,7 @@ void loop()
   // Ultrasonic is interrupt-driven; poll it on a fixed cadence.
   if (millis() - last_distance_ms > 60) {
     last_distance_ms = millis();
-    getDistance();
+    readDistance();
   }
 
   // If the ISR tripped fall-detect, sit out until it is upright again.
@@ -323,4 +370,19 @@ void loop()
     Serial.print(F(" v="));
     Serial.println(setting_car_speed);
   }
+}
+
+// --------------------------------------------------------------------------
+// Right wheel encoder, pin 4 (PD4 / PCINT20).
+//
+// Port D has exactly one pin-change vector and PCMSK2 enables only PCINT20,
+// so any entry here is that encoder edge. This replaces the PinChangeInt
+// attach, which restarts the board (reproduced on the IR pins, KEY_MODE and
+// the encoder alike). Defined at the end of the file because Arduino inserts
+// its generated prototypes ahead of the first function definition, and an ISR
+// placed earlier pushes them above the enum they depend on.
+// --------------------------------------------------------------------------
+ISR(PCINT2_vect)
+{
+  encoderCountRightA();
 }

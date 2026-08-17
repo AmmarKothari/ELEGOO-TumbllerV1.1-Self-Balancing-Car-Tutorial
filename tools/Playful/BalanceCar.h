@@ -173,7 +173,13 @@ void carInitialize()
   Wire.begin();
   mpu.initialize();
   attachInterrupt(digitalPinToInterrupt(ENCODER_LEFT_A_PIN), encoderCountLeftA, CHANGE);
-  attachPinChangeInterrupt(ENCODER_RIGHT_A_PIN, encoderCountRightA, CHANGE);
+  // Right encoder is on pin 4 = PD4 = PCINT20, which has no native external
+  // interrupt. The bundled PinChangeInt library restarts the board on every
+  // attach (reproduced on the IR pins, KEY_MODE and here), so program the
+  // pin-change registers directly instead. The ISR lives in Playful.ino, and
+  // NO_PORTD_PINCHANGES there stops the library defining a competing one.
+  PCICR  |= (1 << PCIE2);
+  PCMSK2 |= (1 << PCINT20);
   MsTimer2::set(5, balanceCar);
   MsTimer2::start();
 }
