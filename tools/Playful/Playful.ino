@@ -255,15 +255,24 @@ static void updateObstacle()
 void setup()
 {
   Serial.begin(9600);
-  Serial.println(F("PLAYFUL: boot"));
-  Serial.flush();
+  // Each step is flushed before the next runs, so if the board hangs or
+  // resets during init the last line printed is the true culprit. Without the
+  // flush, Serial's interrupt-driven buffer is lost on reset and the trace
+  // lies about how far it got.
+  #define STEP(x) do { Serial.println(F(x)); Serial.flush(); } while (0)
+  STEP("PLAYFUL: boot");
 
   ultrasonicInit();
+  STEP("PLAYFUL: ultrasonic");
   keyInit();
+  STEP("PLAYFUL: key");
   rgb.initialize();
+  STEP("PLAYFUL: rgb");
   voltageInit();
+  STEP("PLAYFUL: voltage");
   start_prev_time = millis();
   carInitialize();          // starts the 5 ms balance ISR
+  STEP("PLAYFUL: carInit");
 
   // Seed from a floating analog pin so the wander pattern differs per power-up.
   randomSeed(analogRead(A0) ^ micros());
