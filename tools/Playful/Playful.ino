@@ -52,23 +52,30 @@ boolean carInitialize_en = true;
 #define AVOID_CM        10.0   // back away from anything closer than this
 #define CLEAR_CM        18.0   // hysteresis: resume wandering past this
 
-// One avoid cycle = AVOID_REVERSE_MS reversing, then rotating. If still
-// blocked after a full cycle the manoeuvre restarts from the reverse.
-#define AVOID_REVERSE_MS  700UL
-#define AVOID_CYCLE_MS   1600UL
+// One avoid cycle = a short blind reverse to break contact, then a longer
+// turn to point somewhere the sensor can actually see, then back to cruising.
+// The reverse is kept brief on purpose: there is no rear sensor, so every
+// millisecond spent going backwards is travelled blind. Turning is the safe
+// way to escape, reversing is only to unstick.
+#define AVOID_REVERSE_MS  350UL
+#define AVOID_CYCLE_MS   1500UL
 
-// Sign convention. A positive setting_car_speed drives this robot AWAY from
-// the ultrasonic sensor, which is the wrong way round for reasoning about
-// obstacles: the sensor looks where we want "forward" to be. So every speed
-// below is expressed in sensor-forward terms — positive = the direction the
-// sensor faces — and drive() applies the flip in exactly one place.
+// Sign convention: positive setting_car_speed drives TOWARD the ultrasonic
+// sensor, i.e. the direction it looks. Everything below is written in those
+// terms and goes through drive(), so there is one place to flip if a rebuild
+// ever changes the wiring.
 //
-// This also fixes a real bug: the avoid manoeuvre used a negative speed to
-// "reverse", which on this robot drove it INTO the obstacle it had just seen.
-#define FORWARD_SIGN   (-1)
+// Determined on the robot. An earlier build had this inverted, on the mistaken
+// reading that cruise ran backwards — in fact phantom sub-centimetre echoes had
+// it stuck in the avoid manoeuvre, and what looked like "cruise going the wrong
+// way" was avoid correctly reversing.
+#define FORWARD_SIGN   (1)
 
 #define SPEED_CRUISE    32   // forward, the way the sensor looks
-#define SPEED_BACK      34   // magnitude; always applied as reverse
+// Reversing is blind: the only ranger faces forward, so nothing sees what is
+// behind. Back off just far enough to clear, then turn and drive away facing
+// where we can actually see.
+#define SPEED_BACK      24   // magnitude; always applied as reverse
 #define SPEED_WIGGLE    46
 #define TURN_GENTLE     18
 #define TURN_SPIN       68
@@ -184,18 +191,23 @@ static void chooseNextBehaviour()
   int roll = random(100);
 
   // Weighted toward cruising forward — the sensor-facing direction — so it
-  // covers ground and explores rather than fidgeting in one spot. The
-  // stationary tricks still appear often enough to stay entertaining.
-  if (roll < 48) {
+  // covers ground and explores rather than fidgeting in one spot.
+  //
+  // Deliberately little plain reversing: the ranger only faces forward, so
+  // driving backwards is driving blind and is how it collides with things it
+  // never saw. The entertaining tricks that stay in place (spin, wiggle, look,
+  // dance) carry the personality instead, and they are all safe because they
+  // barely leave the spot the robot already checked.
+  if (roll < 52) {
     setBehaviour(B_CRUISE, random(2000, 4000));
-  } else if (roll < 62) {
+  } else if (roll < 68) {
     spin_dir = random(2) ? 1 : -1;
     setBehaviour(B_SPIN, random(700, 1600));
-  } else if (roll < 68) {
-    setBehaviour(B_BACKUP, random(500, 900));
-  } else if (roll < 80) {
+  } else if (roll < 71) {
+    setBehaviour(B_BACKUP, random(350, 600));
+  } else if (roll < 83) {
     setBehaviour(B_WIGGLE, random(1200, 2000));
-  } else if (roll < 88) {
+  } else if (roll < 90) {
     setBehaviour(B_LOOK, random(1000, 1800));
   } else {
     setBehaviour(B_DANCE, random(2200, 3400));
