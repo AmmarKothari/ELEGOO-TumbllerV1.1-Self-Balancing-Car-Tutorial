@@ -201,7 +201,49 @@ re-settles automatically once you stand it back up. The factory
 
 At 9600 baud it prints `b=<behaviour> d=<distance cm> a=<angle> v=<speed>`
 twice a second, which is enough to tell "not balancing" from "balancing but not
-seeing obstacles".
+seeing obstacles". `v` is sensor-forward: positive drives the way the ranger
+looks.
+
+### Watching it over Bluetooth (no cable)
+
+The robot's module is an **ELEGOO BT16** at `48:87:2D:76:E5:1F` — serial over
+**BLE**, not classic SPP, so `rfcomm` does not apply. It advertises the HM-10
+style service `ffe0` with notify characteristic `ffe1`, and it is wired to the
+Nano's hardware UART, the same port as USB. Everything `Serial.println` emits
+therefore already goes out over the air; no firmware change was needed.
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install bleak     # once
+.venv/bin/python scripts/bt_monitor.py --seconds 120
+```
+
+Verified streaming live while the robot drove untethered.
+
+---
+
+## Two power rules that are easy to trip over
+
+**1. Flash with the battery OFF; run with it ON.**
+
+With the battery on, the bootloader stops answering and avrdude reports
+`programmer is not responding` — RESET presses, auto-reset and an explicit DTR
+pulse all fail. The reliable recovery is a **USB replug**, which gives a true
+power-on reset and a clean bootloader window:
+
+```bash
+scripts/replug_flash.sh playbuild /dev/ttyUSB0   # then unplug and replug USB
+```
+
+So the working cycle is: battery off → replug → flash → battery on → run.
+
+**2. `carInitialize()` hangs with the battery off.**
+
+It calls `Wire.begin()` and `mpu.initialize()`, and Arduino's `Wire` has no
+timeout, so an unresponsive IMU blocks forever. The symptom is a boot trace
+that stops at `PLAYFUL: voltage`, prints `carInit` never, and simply does not
+move — **exactly one** boot line, not a repeating loop. A repeating trace means
+a reset; a truncated one means a hang. Telling those apart quickly is what the
+per-step `STEP()` traces are for.
 
 ---
 
